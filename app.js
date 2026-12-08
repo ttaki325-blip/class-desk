@@ -7,7 +7,7 @@
   CODE = ls("classdesk-code") || "";
   try { TPW = sessionStorage.getItem("classdesk-tpw") || ""; } catch (e) {}
   // 선생님 서랍 창(팝업)인지: 바탕화면에서 [선생님]을 누르면 따로 열린다. 아이들이 보는 칠판에는 서랍이 뜨지 않는다
-  var TWIN = /[?&](teacher|tools|timer)\b/.test(location.search), TOOLWIN = /[?&]tools\b/.test(location.search), TIMEWIN = /[?&]timer\b/.test(location.search), TMW = null, TW = null, TB = null, TOP = window.TEACHER_OPENER || null;
+  var TWIN = /[?&](teacher|tools|timer)\b/.test(location.search), TOOLWIN = /[?&]tools\b/.test(location.search), TIMEWIN = /[?&]timer\b/.test(location.search), TMW = null, SAYWIN = /[?&]say\b/.test(location.search), TW = null, TB = null, TOP = window.TEACHER_OPENER || null;
   if (TWIN && TOP) { try { TPW = TOP.TPW || TPW; CODE = TOP.CODE || CODE; } catch (e) {} }
 
   // ── 선 아이콘 (이모지 대신) ──
@@ -224,6 +224,7 @@
     call("getAll", [], function () {
       syncState();
       if (first && TWIN) { $("busy").classList.remove("on"); twinStart(); return; }
+      if (first && SAYWIN) { if ($("busy").classList.contains("on")) busyEnd(true, "선생님 말씀", ""); spStart(); return; }
       if (first) { if ($("busy").classList.contains("on") && !FLT) busyEnd(true, "좋은 하루예요!", D.settings["학급 닉네임"] || ""); call("getWeather", [], showWeather, true); tmResume(); }
     });
   }
@@ -550,6 +551,30 @@
   $("sbClose").onclick = function () { if (SAY.ed === $("sbText")) sayStop(); $("sayBig").classList.remove("on"); };
   addEventListener("resize", function () { clearTimeout(SAY.rz); SAY.rz = setTimeout(sayFitAll, 120); });
   try { new ResizeObserver(function () { clearTimeout(SAY.ro); SAY.ro = setTimeout(sayFitAll, 80); }).observe($("sayText")); } catch (e) {}
+  // 다른 기기(휴대폰 등)에서 고친 선생님 말씀을 칠판이 4초마다 가져온다 (선생님 말씀 칸 하나만 읽음)
+  setInterval(function () {
+    if (TWIN || SAYWIN || !D || document.hidden || SAY.ed || SAY.pend != null || busyNow()) return;
+    call("sayGet", [], function (r) {
+      if (!r || SAY.ed || SAY.pend != null) return;
+      if (r.text !== sayNow()) { D.settings["선생님 말씀"] = r.text; sayDraw(); cacheSave(); var c = document.querySelector(".c-say"); if (c) { c.classList.remove("got"); void c.offsetWidth; c.classList.add("got"); setTimeout(function () { c.classList.remove("got"); }, 1000); } }
+    }, true);
+  }, 4000);
+  // 휴대폰 화면 (?say): 선생님 말씀만 크게 쓰는 화면
+  function spStart() {
+    $("sayPhone").classList.add("on"); document.title = "선생님 말씀";
+    $("spIn").value = sayNow();
+    if (!TPW) { TGO = ""; openModal("tlock"); setTimeout(function () { $("tpw").focus(); }, 60); }
+    $("spSt").textContent = TPW ? "적으면 바로 저장돼요" : "선생님 비밀번호를 넣어 주세요";
+  }
+  if (SAYWIN) {
+    $("spIn").addEventListener("input", function () {
+      if (!TPW) { openModal("tlock"); return; }
+      SAY.ed = $("spIn"); saySet(this.value); $("spSt").textContent = "쓰는 중…";
+    });
+    $("spIn").addEventListener("blur", function () { SAY.ed = null; saySave(); });
+    $("spClr").onclick = function () { $("spIn").value = ""; if (TPW) { saySet(""); } $("spIn").focus(); };
+    var spOrig = sayState; sayState = function (s) { spOrig(s); $("spSt").textContent = /저장됨/.test(s) ? "✅ 칠판에 보내졌어요 " + s.replace("저장됨", "").trim() : s; };
+  }
   function drawTodos() {
     sayDraw(); return;
     var list = D.todos;
@@ -1035,7 +1060,7 @@
   $("tpwGo").onclick = function () {
     var pw = $("tpw").value.trim(); if (!pw) { toast("선생님 비밀번호를 적어 주세요"); $("tpw").focus(); return; }
     busy("선생님 비밀번호 확인 중", "");
-    google.script.run.withSuccessHandler(function () { busyEnd(true, "어서 오세요, 선생님", ""); TPW = pw; try { sessionStorage.setItem("classdesk-tpw", pw); } catch (e) {} $("tpw").value = ""; var go = TGO; closeModal("tlock"); teacherOn(); if (go === "unlock") { kidLock(false); toast("잠금을 풀었어요"); } else if (go === "notice") ntEditOn(); else openDrawer(go === "month" ? "month" : "today"); })
+    google.script.run.withSuccessHandler(function () { busyEnd(true, "어서 오세요, 선생님", ""); TPW = pw; try { sessionStorage.setItem("classdesk-tpw", pw); } catch (e) {} $("tpw").value = ""; var go = TGO; closeModal("tlock"); teacherOn(); if (go === "unlock") { kidLock(false); toast("잠금을 풀었어요"); } else if (go === "notice") ntEditOn(); else if (SAYWIN) $("spIn").focus(); else openDrawer(go === "month" ? "month" : "today"); })
       .withFailureHandler(function (e) { busyEnd(false, "비밀번호가 맞지 않아요", "시트 '설정' 탭의 선생님 비밀번호"); }).checkTeacher(CODE, pw);
   };
   $("pwFind").onclick = function () { $("pwFindBox").hidden = !$("pwFindBox").hidden; };
@@ -1044,7 +1069,7 @@
     google.script.run.withSuccessHandler(function (r) { b.disabled = false; busyEnd(true, "메일을 보냈어요", (r && r.to ? r.to + " · " : "") + "받은편지함(없으면 스팸함)을 확인해 주세요"); $("pwFindBox").hidden = true; })
       .withFailureHandler(function (e) { b.disabled = false; busyEnd(false, "보내지 못했어요", ((e && e.message) || "").slice(0, 70)); }).mailPw(CODE);
   };
-  function teacherOn() { document.body.classList.add("teacher"); $("tchTxt").textContent = "선생님 서랍"; $("tchBtn").querySelector("svg").outerHTML = ico("unlock"); poke(); if (D) drawPanel(); }
+  function teacherOn() { if (SAYWIN) $("spSt").textContent = "적으면 바로 저장돼요"; document.body.classList.add("teacher"); $("tchTxt").textContent = "선생님 서랍"; $("tchBtn").querySelector("svg").outerHTML = ico("unlock"); poke(); if (D) drawPanel(); }
   function teacherOff() { if (typeof NTE !== "undefined" && NTE.on) ntEditOff();
     TPW = ""; try { sessionStorage.removeItem("classdesk-tpw"); } catch (e) {}
     document.body.classList.remove("teacher"); closeDrawer(); if (EDIT) editOff(false); if (D) drawPanel();
@@ -1548,6 +1573,7 @@
     else { saySet(v); if ($("sayInSt")) $("sayInSt").textContent = "칠판에 보이는 중 · 잠시 뒤 저장돼요"; }
   }
   $("dbody").addEventListener("input", function (e) { if (e.target.id === "sayIn") sayFromDrawer(e.target.value); });
+  $("dbody").addEventListener("click", function (e) { if (e.target.id === "sayQR") { var bx = $("sayQRBox"); if (bx) bx.hidden = !bx.hidden; } });
   $("dbody").addEventListener("click", function (e) { if (e.target.id === "sayClr") { var t = $("sayIn"); if (t) { t.value = ""; t.focus(); } sayFromDrawer(""); } });
   $("dbody").addEventListener("change", function (e) { if (e.target.id === "ntPicIn2") { var f = e.target.files, d = NT.d; ntPicAdd(d, f); return; } });
   $("dbody").addEventListener("paste", function (e) {
@@ -1653,7 +1679,7 @@
   // ── 아침 온도계 소식: 평일 아침 8시(그 뒤 처음 켤 때)에 어제 결과를 크게 보여 준다 ──
   var MORN_MSG = "";
   function morningCheck(force) {
-    if (!D || TWIN) return;
+    if (!D || TWIN || SAYWIN) return;
     var now = new Date(), m = now.getHours() * 60 + now.getMinutes(), wd = now.getDay();
     if (!force && (wd === 0 || wd === 6 || m < 8 * 60 || m >= 13 * 60 || ls("classdesk-morning") === D.today)) return;
     ls("classdesk-morning", D.today);
@@ -1687,7 +1713,7 @@
   // 온도계 자동 규칙: 바탕화면 창이 몇 분마다 서버에 정산을 부탁한다 (같은 날 · 같은 주는 한 번만 오름)
   var THAUTO = 0;
   function thermoTick(force) {
-    if (!D || TWIN || (!force && Date.now() - THAUTO < 4 * 60 * 1000)) return; THAUTO = Date.now();
+    if (!D || TWIN || SAYWIN || (!force && Date.now() - THAUTO < 4 * 60 * 1000)) return; THAUTO = Date.now();
     var R = D.thermo && D.thermo.rules; if (R && !R.noName && !R.role) return;
     write("thermoAuto", [], { mut: function () {}, after: function (r) {
       if (!r || !r.added || !r.added.length) return;
@@ -1701,7 +1727,7 @@
   var BRK = { done: "" };
   function breakAuto() { return ls("classdesk-breaktimer") !== "off"; }
   function breakTick() {
-    if (TWIN || !D || !D.tt || !breakAuto() || TM.run) return;
+    if (TWIN || SAYWIN || !D || !D.tt || !breakAuto() || TM.run) return;
     var now = new Date(), wd = now.getDay(); if (wd === 0 || wd === 6) return;
     var m = now.getHours() * 60 + now.getMinutes(), s = m * 60 + now.getSeconds(), P = D.tt.periods.filter(function (p) { return p.time && p.subj; });
     // 점심시간: 요일별로 정한 시각 (예: 월,수,금: 12:10-12:50; 화,목: 12:10-12:45)
@@ -1780,7 +1806,9 @@
     }).join("");
     return '<div class="dsec"><h4>' + ico("chat") + '선생님 말씀 <span class="muted" style="font-weight:600; font-size:12px; margin-left:6px">적는 대로 칠판에 바로 보여요</span></h4>' +
       '<textarea class="field" id="sayIn" maxlength="600" style="min-height:90px; font-size:18px; font-weight:700" placeholder="예: 오늘은 체육복 입는 날! 점심 먹고 운동장에 모여요">' + esc(sayNow()) + '</textarea>' +
-      '<div style="margin-top:6px; display:flex; gap:8px; align-items:center"><button class="btn ghost sm" id="sayClr">지우기</button><span class="muted" id="sayInSt" style="font-size:12px"></span></div></div>' +
+      '<div style="margin-top:6px; display:flex; gap:8px; align-items:center"><button class="btn ghost sm" id="sayClr">지우기</button><button class="btn ghost sm" id="sayQR">📱 휴대폰에서 쓰기</button><span class="muted" id="sayInSt" style="font-size:12px"></span></div>' +
+      '<div id="sayQRBox" hidden style="margin-top:10px; display:flex; gap:14px; align-items:center; flex-wrap:wrap"><div style="width:150px; height:150px; background:#fff; padding:6px; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,.15)">' + (function () { try { return qrSVG(location.origin + location.pathname + "?say=1"); } catch (e) { return ""; } })() + '</div>' +
+      '<div class="muted" style="font-size:13px; line-height:1.6; flex:1; min-width:200px">휴대폰 카메라로 찍으면 열려요.<br><b style="word-break:break-all">' + esc(location.origin + location.pathname + "?say=1") + '</b><br>처음 한 번 구글 로그인과 선생님 비밀번호를 넣으면, 휴대폰에서 적는 대로 몇 초 안에 칠판에 보여요.</div></div></div>' +
       lessonTodayHTML() +
       '<div class="dsec"><h4>' + ico("eye") + '오늘 우리반 (' + esc(D.today) + ')</h4><table class="tbl"><tr><th>번호</th><th>이름</th><th>우유</th><th>다 했어요</th><th>1인 1역</th><th>발표</th></tr>' + rows + "</table></div>" +
       '<div class="dsec"><h4>' + ico("thermo") + '학급 온도계 · 지금 ' + D.thermo.total + '도</h4><p class="muted" style="margin-bottom:8px">목표에 닿아 보상을 했다면 0도부터 새로 시작해요.</p><button class="btn ghost sm" id="thReset">온도계 0도로 새 출발</button></div>' +
@@ -2830,7 +2858,7 @@
   var PK = { k: 1, last: [], sex: "" };
   // 교시가 끝나면 선택된 친구를 저절로 리셋 (바탕화면 창에서 30초마다 확인, 기록은 남음)
   setInterval(function () {
-    if (TWIN || !D || !Object.keys((D.marks && D.marks.name) || {}).length || busyNow()) return;
+    if (TWIN || SAYWIN || !D || !Object.keys((D.marks && D.marks.name) || {}).length || busyNow()) return;
     write("nameAutoReset", [], { mut: function () {}, after: function (r) { if (r && r.n) { call("getAll", [], function () { syncState(); toast("교시가 끝나서 수업방해를 리셋했어요 · 기록은 남아요"); }, true); } } });
   }, 30 * 1000);
   function pickTool() { pickDraw(); }
