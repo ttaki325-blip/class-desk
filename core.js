@@ -1093,7 +1093,9 @@ function addMemo(code, who, text, flag) {
   text = String(text || '').trim().slice(0, 80);
   if (!text) throw new Error('남길 말을 적어 주세요.');
   const st = flag === 'bad' ? '걸러짐 (고운 말 필터)' : '';
-  return locked_(function () { const sh = memoHead_(), no = nextNo_('쪽지'); sh.appendRow([no, now_(), String(who || '').slice(0, 10), text, st]); return { ok: true, no: no }; });
+  who = String(who || '').trim().slice(0, 20);
+  if (!who && !st) throw new Error('누가 남기는지 이름을 골라 주세요.');
+  return locked_(function () { const sh = memoHead_(), no = nextNo_('쪽지'); sh.appendRow([no, now_(), who, text, st]); return { ok: true, no: no }; });
 }
 function delMemo(code, pw, no) { guard_(code); tpw_(pw); return locked_(function () { const sh = memoHead_(); sh.getRange(findRow_(sh, no), 5).setValue('선생님이 지움 ' + now_().slice(5)); }); }
 function memoLog(code, pw) { guard_(code); tpw_(pw); return tail_('쪽지', 150).reverse().map(function (r) { return { no: r['번호'], t: r['시각'], who: r['누가'], text: r['내용'], st: r['상태'] || '' }; }); }
