@@ -712,8 +712,18 @@
     if (t.id === "mboxBtn") { if (!EDIT) kbOpen(); }
   });
   function onEnter(id, fn) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing && this.value.trim() && D) fn(this); }); }
-  onEnter("memoText", function (el) { memoSend($("memoWho").value.trim(), el.value.trim()); el.value = ""; });
+  onEnter("memoText", function (el) { if (memoSend($("memoWho").value.trim(), el.value.trim()) !== false) el.value = ""; });
+  // ── 고운 말 거르기: 욕설 · 비속어가 있으면 보내지 않고 다시 쓰게 한다 ──
+  var BADW = ["시발", "씨발", "씨팔", "시팔", "쉬발", "쓰발", "씨빨", "시바", "씨바", "ㅅㅂ", "ㅆㅂ", "ㅅ1ㅂ", "ㅅㅃ", "병신", "븅신", "빙신", "ㅂㅅ", "ㅄ", "좆", "존나", "졸라", "ㅈㄴ", "개새", "개색", "개세끼", "새끼", "색히", "섹히", "ㅅㄲ", "지랄", "ㅈㄹ", "미친놈", "미친년", "미친새", "미틴", "ㅁㅊ", "닥쳐", "닥치", "꺼져", "엿먹", "니미", "느금", "니애미", "니엄마", "애미", "애비", "염병", "옘병", "썅", "쌍놈", "쌍년", "등신", "찐따", "찐다", "또라이", "돌아이", "ㄷㄹㅇ", "멍청이", "바보새", "뒤져", "뒤질", "디져", "fuck", "fuk", "shit", "bitch", "ssibal", "sibal"];
+  var BADOK = ["시발점", "시발역", "새끼손가락", "새끼발가락", "새끼고양이", "새끼강아지", "새끼오리", "새끼곰", "새끼새", "시바견", "시바이누", "닥치는대로"];
+  function badWord(t) {
+    var x = String(t || "").toLowerCase().replace(/[\s.,!?~♥*^_\-+=/\\|'"`:;()\[\]{}<>@#$%&0-9]/g, "");
+    BADOK.forEach(function (w) { x = x.split(w).join(""); });
+    for (var i = 0; i < BADW.length; i++) if (x.indexOf(BADW[i]) >= 0) return true;
+    return false;
+  }
   function memoSend(who, text) {
+    if (badWord(who) || badWord(text)) { toast("고운 말로 다시 써 볼까요? 🙂"); return false; }
     var tmp = "tmp" + Date.now();
     write("addMemo", [who, text], { busy: "선생님께 남기는 중", mut: function (d) { d.memos.unshift({ "번호": tmp, "시각": nowStamp(), "누가": who, "내용": text }); d.memos = d.memos.slice(0, 6); },
       after: function (r) { D.memos.forEach(function (m) { if (m["번호"] === tmp && r && r.no) m["번호"] = r.no; }); }, msg: "선생님께 남겼어요",
@@ -785,7 +795,8 @@
     if (k === "GO") {
       var who = hanCompose(KB.keys.who).trim(), text = hanCompose(KB.keys.text).trim();
       if (!text) { KB.f = "text"; kbShow(); $("kbHint").textContent = "남길 말을 먼저 써 주세요"; return; }
-      memoSend(who, text); KB.keys = { who: [], text: [] }; $("memoWho").value = $("memoText").value = ""; closeModal("kbM"); return;
+      if (memoSend(who, text) === false) { $("kbHint").textContent = "🙅 고운 말로 다시 써 볼까요? 우리 반은 존중하는 말을 써요"; return; }
+      KB.keys = { who: [], text: [] }; $("memoWho").value = $("memoText").value = ""; closeModal("kbM"); return;
     }
     ks.push(k);
     if (hanCompose(ks).length > KB.max[KB.f]) { ks.pop(); $("kbHint").textContent = "더 길게는 못 써요"; }
