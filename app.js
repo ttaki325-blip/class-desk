@@ -308,7 +308,7 @@
   // 기본은 9장만 보이게(복잡하지 않게). 발표 뽑기는 숨겨 두고 선생님이 꺼내 쓴다
   var DEF = { v: 2, order: ["clock", "tt", "weather", "thermo", "timer", "meal", "cal", "todo", "notice", "memo", "pick"],
     size: { clock: [4, 1], tt: [5, 1], weather: [3, 1], thermo: [3, 2], timer: [3, 1], meal: [3, 1], cal: [3, 1], todo: [3, 1], notice: [4, 1], memo: [3, 1], pick: [3, 1] }, hidden: ["pick"] };
-  var NAMES = { clock: "시계", tt: "시간표", weather: "날씨 · 미세먼지", thermo: "학급 온도계", timer: "타이머", cal: "달력", pick: "발표 뽑기", todo: "오늘 할 일", notice: "알림장", memo: "선생님께 남겨요", meal: "오늘 급식" };
+  var NAMES = { clock: "시계", tt: "시간표", weather: "날씨 · 미세먼지", thermo: "학급 온도계", timer: "타이머", cal: "달력", pick: "발표 뽑기", todo: "선생님 말씀", notice: "알림장", memo: "선생님께 남겨요", meal: "오늘 급식" };
   var LAY = JSON.parse(JSON.stringify(DEF));
   function readLayout() {
     try { var l = JSON.parse(D.layout || "null"); if (l && l.order && l.v >= 2) { l.hidden = l.hidden || []; DEF.order.forEach(function (id) { if (l.order.indexOf(id) < 0) { l.order.push(id); if (DEF.hidden.indexOf(id) >= 0) l.hidden.push(id); } }); l.size = l.size || {}; DEF.order.forEach(function (id) { if (!l.size[id]) l.size[id] = DEF.size[id]; }); return l; } } catch (e) {}
@@ -489,7 +489,69 @@
     $("tlog").innerHTML = T.recent.slice(0, 2).map(function (r) { return '<li><b class="' + (r.d >= 0 ? "pl" : "mi") + '">' + (r.d > 0 ? "+" : "") + r.d + "</b><span>" + esc(r.why || "") + "</span></li>"; }).join("");
   }
 
+  // ── 선생님 말씀: 선생님이 적는 대로 칠판에 바로 보이고, 잠시 뒤 시트(설정)에 저장 ──
+  var SAY = { t: 0, ed: null };
+  function sayNow() { if (SAY.pend != null && D) D.settings["선생님 말씀"] = SAY.pend; return String((D && D.settings["선생님 말씀"]) || ""); }
+  function sayFit(el, max, min) {
+    if (!el || !el.clientHeight) return;
+    var lo = min, hi = max, best = min;
+    while (lo <= hi) { var m = (lo + hi) >> 1; el.style.setProperty("--sfs", m + "px"); if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) { best = m; lo = m + 1; } else hi = m - 1; }
+    el.style.setProperty("--sfs", best + "px");
+  }
+  function sayFitAll() { sayFit($("sayText"), 64, 13); if ($("sayBig").classList.contains("on")) sayFit($("sbText"), Math.round(innerHeight * .2), 24); }
+  function sayDraw() {
+    var t = sayNow();
+    if (SAY.ed !== $("sayText") && $("sayText").textContent !== t) $("sayText").textContent = t;
+    if (SAY.ed !== $("sbText") && $("sbText").textContent !== t) $("sbText").textContent = t;
+    sayFitAll();
+  }
+  function sayState(s) { $("sayState").textContent = s; $("sbState").textContent = s; }
+  // 글이 바뀔 때마다 (칠판 · 서랍 창 어디서든) 이것을 부른다
+  function saySet(text) {
+    if (!D) return;
+    text = String(text || "").slice(0, 600);
+    SAY.pend = text; D.settings["선생님 말씀"] = text; if (TD && TD.settings) TD.settings["선생님 말씀"] = text;
+    sayDraw(); cacheSave();
+    sayState("쓰는 중…"); clearTimeout(SAY.t); SAY.t = setTimeout(saySave, 1200);
+  }
+  function saySave() {
+    clearTimeout(SAY.t); var pw = TPW || SAY.pw; if (!pw || !D) return;
+    var v = sayNow();
+    if (SAY.last === v) { sayState("저장됨"); return; }
+    SAY.last = v; RUN++;
+    google.script.run.withSuccessHandler(function () { RUN--; if (SAY.pend === v) SAY.pend = null; sayState("저장됨 " + hm(new Date())); })
+      .withFailureHandler(function (e) { RUN--; SAY.last = null; sayState("저장 못 함"); fail(e); })
+      .saveSetting(CODE, pw, "선생님 말씀", v);
+  }
+  function sayEdit(el) {
+    if (!TPW) { TGO = ""; $("tlock").classList.add("over-lock"); openModal("tlock"); setTimeout(function () { $("tpw").focus(); }, 60); return; }
+    if (SAY.ed === el) return;
+    if (SAY.ed) sayStop();
+    SAY.ed = el; SAY.last = sayNow();
+    try { el.contentEditable = "plaintext-only"; } catch (e) {} if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+    el.focus(); var r = document.createRange(); r.selectNodeContents(el); r.collapse(false); var s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    $("sbEdit").textContent = el === $("sbText") ? "✔ 다 썼어요" : "✏️ 쓰기"; sayState("적으면 바로 보여요");
+  }
+  function sayStop() {
+    var el = SAY.ed; if (!el) return; SAY.ed = null; el.removeAttribute("contenteditable"); el.blur();
+    $("sbEdit").textContent = "✏️ 쓰기"; saySave(); sayDraw();
+  }
+  ["sayText", "sbText"].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener("input", function () { poke(); saySet(el.innerText.replace(/\n$/, "")); });
+    el.addEventListener("blur", function () { setTimeout(function () { if (SAY.ed === el && document.activeElement !== el) sayStop(); }, 150); });
+    el.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); sayStop(); } });
+    el.addEventListener("paste", function (e) { if (el.isContentEditable) { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text")); } });
+  });
+  $("sayText").addEventListener("click", function () { if (EDIT) return; if (TPW) sayEdit($("sayText")); else sayOpen(); });
+  function sayOpen() { if (EDIT) return; $("sayBig").classList.add("on"); sayDraw(); }
+  $("sayBigBtn").onclick = function (e) { e.stopPropagation(); if (SAY.ed === $("sayText")) sayStop(); sayOpen(); };
+  $("sbEdit").onclick = function () { if (SAY.ed === $("sbText")) sayStop(); else sayEdit($("sbText")); };
+  $("sbClose").onclick = function () { if (SAY.ed === $("sbText")) sayStop(); $("sayBig").classList.remove("on"); };
+  addEventListener("resize", function () { clearTimeout(SAY.rz); SAY.rz = setTimeout(sayFitAll, 120); });
+  try { new ResizeObserver(function () { clearTimeout(SAY.ro); SAY.ro = setTimeout(sayFitAll, 80); }).observe($("sayText")); } catch (e) {}
   function drawTodos() {
+    sayDraw(); return;
     var list = D.todos;
     $("todoLeft").textContent = list.filter(function (t) { return t["완료"] !== "예"; }).length + "개 남음";
     $("todos").innerHTML = list.map(function (t) {
@@ -965,6 +1027,7 @@
       editOn: function () { try { window.focus(); } catch (e) {} if (!EDIT) editOn(); },
       teacherOff: function () { if (TPW) { teacherOff(); toast("선생님 모드를 닫았어요"); } },
       poke: function () { poke(); },
+      say: function (t, pw) { if (pw) SAY.pw = pw; saySet(t); }, sayFlush: function () { saySave(); },
       acct: function (k) { if (window.DESK_ACCT) DESK_ACCT(k); },
       layout: function () { if (!EDIT && D) { LAY = readLayout(); applyLayout(true); } }
     };
@@ -1379,6 +1442,13 @@
     return h;
   }
   $("dbody").addEventListener("input", function (e) { if (e.target.id === "ntText") NT.drafts[NT.d] = e.target.value; });
+  // 서랍의 '선생님 말씀' 칸: 적는 대로 칠판(바탕화면 창)에 바로 보이고, 바탕화면 창이 저장한다
+  function sayFromDrawer(v) {
+    if (TWIN) { if (D) D.settings["선생님 말씀"] = v; if (TD && TD.settings) TD.settings["선생님 말씀"] = v; try { TOP.DESKAPP.say(v, TPW); if ($("sayInSt")) $("sayInSt").textContent = "칠판에 보이는 중 · 잠시 뒤 저장돼요"; } catch (x) { if ($("sayInSt")) $("sayInSt").textContent = "바탕화면 창이 닫혀 있어요"; } }
+    else { saySet(v); if ($("sayInSt")) $("sayInSt").textContent = "칠판에 보이는 중 · 잠시 뒤 저장돼요"; }
+  }
+  $("dbody").addEventListener("input", function (e) { if (e.target.id === "sayIn") sayFromDrawer(e.target.value); });
+  $("dbody").addEventListener("click", function (e) { if (e.target.id === "sayClr") { var t = $("sayIn"); if (t) { t.value = ""; t.focus(); } sayFromDrawer(""); } });
   $("dbody").addEventListener("change", function (e) { if (e.target.id === "ntPicIn2") { var f = e.target.files, d = NT.d; ntPicAdd(d, f); return; } });
   $("dbody").addEventListener("paste", function (e) {
     if (DTAB !== "notice") return;
@@ -1608,7 +1678,10 @@
       var y = function (v) { return v ? '<span class="yes">' + ico("check") + "</span>" : '<span class="no">·</span>'; };
       return "<tr><td class='num'>" + s.no + "</td><td>" + esc(s.name) + "</td><td>" + y(s.milk) + "</td><td>" + y(s.done) + "</td><td>" + y(s.role) + "</td><td class='num'>" + (s.talk || "") + "</td></tr>";
     }).join("");
-    return lessonTodayHTML() +
+    return '<div class="dsec"><h4>' + ico("chat") + '선생님 말씀 <span class="muted" style="font-weight:600; font-size:12px; margin-left:6px">적는 대로 칠판에 바로 보여요</span></h4>' +
+      '<textarea class="field" id="sayIn" maxlength="600" style="min-height:90px; font-size:18px; font-weight:700" placeholder="예: 오늘은 체육복 입는 날! 점심 먹고 운동장에 모여요">' + esc(sayNow()) + '</textarea>' +
+      '<div style="margin-top:6px; display:flex; gap:8px; align-items:center"><button class="btn ghost sm" id="sayClr">지우기</button><span class="muted" id="sayInSt" style="font-size:12px"></span></div></div>' +
+      lessonTodayHTML() +
       '<div class="dsec"><h4>' + ico("eye") + '오늘 우리반 (' + esc(D.today) + ')</h4><table class="tbl"><tr><th>번호</th><th>이름</th><th>우유</th><th>다 했어요</th><th>1인 1역</th><th>발표</th></tr>' + rows + "</table></div>" +
       '<div class="dsec"><h4>' + ico("thermo") + '학급 온도계 · 지금 ' + D.thermo.total + '도</h4><p class="muted" style="margin-bottom:8px">목표에 닿아 보상을 했다면 0도부터 새로 시작해요.</p><button class="btn ghost sm" id="thReset">온도계 0도로 새 출발</button></div>' +
       '<div class="dsec"><h4>' + ico("sheet") + '시트에서 자세히</h4><p class="muted" style="margin-bottom:8px">학생별 누적(이번 달 우유 · 다 했어요 · 1인 1역 · 발표)은 시트의 <b>학생별</b> 탭, 날짜별 흐름과 그래프는 <b>날짜별</b> 탭, 수업계획은 <b>수업계획</b> 탭에 있어요.</p><button class="btn ghost sm" id="openSheet">시트 열기</button> <button class="btn ghost sm" id="tOff">선생님 모드 끝내기</button></div>';

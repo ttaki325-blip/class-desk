@@ -17,7 +17,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="desk.css?v=my35">
+<link rel="stylesheet" href="desk.css?v=my36">
 <script src="https://accounts.google.com/gsi/client" async></script>
 <!--
   우리반 바탕화면 앱판 (kimman.kr/desk) — GAS판 v3.0 화면에 구글 시트 직접 연결을 더한 것 — 화면 · 만든 사람 김맨 (https://kimman.kr) · CC BY-SA 4.0 · 주문대
@@ -231,6 +231,21 @@
   .pick-row{display:flex; gap:6px; align-items:center; justify-content:center; flex-wrap:wrap; margin-top:auto}
   .pick-row .chip{--cc:#b3831f}
 
+  /* 선생님 말씀 (오늘 할 일 자리) */
+  .c-todo.c-say{--hue:#e07a3f; --hue2:#f2b25c}
+  .c-say .say{flex:1; min-height:0; overflow:hidden; white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; font-weight:800; line-height:1.35; color:#3c2a1e;
+    font-size:var(--sfs,24px); padding:4px 6px; border-radius:12px; outline:none; cursor:pointer}
+  .c-say .say:empty::before{content:"오늘 선생님이 하고 싶은 말을 적어요"; color:#b9a99a; font-weight:600; font-size:15px}
+  body:not(.teacher) .c-say .say:empty::before{content:""}
+  .c-say .say[contenteditable]{background:#fff8ef; box-shadow:inset 0 0 0 2px #f2b25c; cursor:text; overflow:auto}
+  #sayBigBtn{--cc:#e07a3f; padding:3px 10px; font-size:12px} #sayState{font-size:11px}
+  .saybig{position:fixed; inset:0; z-index:86; display:none; background:radial-gradient(circle at 50% 35%, #fffaf2, #fdeedb 70%, #f8dfc0)}
+  .saybig.on{display:flex; flex-direction:column}
+  .sb-bar{display:flex; gap:8px; justify-content:flex-end; align-items:center; padding:16px 22px 0} .sb-st{color:var(--sub); font-weight:700; margin-right:auto}
+  .sb-in{flex:1; min-height:0; display:flex; flex-direction:column; width:min(1500px,92%); margin:0 auto; padding:10px 0 4vh}
+  .sb-in h2{font-size:clamp(22px,3.2vh,34px); color:#c4632c; margin-bottom:2vh}
+  .sb-text{flex:1; min-height:0; overflow:auto; white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; font-weight:800; color:#3c2a1e; line-height:1.4; font-size:var(--sfs,8vh); outline:none; border-radius:18px; padding:10px 14px}
+  .sb-text[contenteditable]{background:rgba(255,255,255,.6); box-shadow:inset 0 0 0 3px #f2b25c}
   /* 오늘 할 일 · 쪽지 */
   .c-todo{--hue:#35915a; --hue2:#5cc08a}
   .list{list-style:none; overflow:auto; flex:1; min-height:0; scrollbar-width:thin}
@@ -1037,10 +1052,9 @@ if (/[?&]tools\b/.test(location.search)) document.documentElement.classList.add(
     <div class="pick-row"><button class="btn" id="pickGo" style="background:linear-gradient(135deg,#e0b341,#b3831f)">뽑기</button><button class="chip on" id="pickEx">뽑힌 번호 빼기</button><button class="chip" id="pickReset">처음부터</button></div>
     <div class="tools"></div></section>
 
-  <section class="card c-todo" data-id="todo">
-    <header class="ch"><span class="ic" data-i="list"></span><h2>오늘 할 일</h2><span class="r"><button class="chip tonly" id="todoPlus" aria-expanded="false">+ 추가</button><span class="badge" id="todoLeft"></span></span></header>
-    <div class="add tonly flex"><input class="field" id="todoText" placeholder="할 일 적고 Enter" maxlength="60"></div>
-    <ul class="list" id="todos"></ul><div class="tools"></div></section>
+  <section class="card c-todo c-say" data-id="todo">
+    <header class="ch"><span class="ic" data-i="chat"></span><h2>선생님 말씀</h2><span class="r"><span class="badge tonly" id="sayState"></span><button class="chip" id="sayBigBtn">크게</button></span></header>
+    <div class="say" id="sayText" spellcheck="false" aria-label="선생님 말씀"></div><div class="tools"></div></section>
 
   <section class="card c-notice" data-id="notice" id="noticeCard" role="button" tabindex="0" aria-label="알림장 크게 보기" title="눌러서 크게 보기">
     <header class="ch"><span class="ic" data-i="note"></span><h2>알림장</h2><span class="r"><span class="badge" id="noticeDay"></span></span></header>
@@ -1160,16 +1174,19 @@ if (/[?&]tools\b/.test(location.search)) document.documentElement.classList.add(
 
 <div class="busy" id="busy" role="status" aria-live="polite"><div class="bcard"><div class="spin"><span class="r2"></span><span class="core" data-i="sheet"></span><span class="ok" data-i="check"></span></div>
   <div class="btxt"><b id="busyMsg" class="dots">기록하는 중</b><small id="busySub">시트에 한 줄 쓰는 중이에요</small></div></div></div>
+<div hidden><span id="todoLeft"></span><ul id="todos"></ul><input id="todoText"><button id="todoPlus"></button></div>
+<div class="saybig" id="sayBig" role="dialog" aria-label="선생님 말씀 크게 보기"><div class="sb-bar"><span class="sb-st" id="sbState"></span><button class="btn ghost" id="sbEdit">✏️ 쓰기</button><button class="btn ghost" id="sbClose">닫기</button></div>
+  <div class="sb-in"><h2>선생님 말씀</h2><div class="sb-text" id="sbText" spellcheck="false"></div></div></div>
 <div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>되돌리기</button></div>
 
 
 <div class="desk-start" id="deskStart" role="dialog" aria-modal="true" aria-label="우리반 바탕화면 시작" hidden></div>
 <div class="desk-link" id="deskLink" role="status" aria-live="polite" hidden></div>
-<script src="config.js?v=my35"></script>
-<script src="gs.js?v=my35"></script>
-<script src="core.js?v=my35"></script>
-<script src="bridge.js?v=my35"></script>
+<script src="config.js?v=my36"></script>
+<script src="gs.js?v=my36"></script>
+<script src="core.js?v=my36"></script>
+<script src="bridge.js?v=my36"></script>
 <script src="qrcode.js?v=1"></script>
-<script src="app.js?v=my35"></script>
+<script src="app.js?v=my36"></script>
 </body>
 </html>

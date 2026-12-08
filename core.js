@@ -76,7 +76,7 @@ const ALIGN = {   // 칸마다 정렬 (polish_)
   '학생별': 'clcccccccc', '날짜별': 'ccccccccc', '기록': 'cccccl', '감정': 'ccccccl', '온도계': 'ccclc',
 };
 const SETTABLE = ['학급 닉네임', '학생 수', '이름 보이기', '지금 활동', '타이머 소리', '온도계 목표', '칭찬 이유', '점심 타이머', '요일별 시각', '온도계 보상', '온도계 수업방해 없는 날', '온도계 하루 정산 시각', '온도계 1인1역 기준', '온도계 1인1역 온도', '독서 · 명상 시간', '과목',
-  '계정 확인', '계정 종류', '대표 색', '날씨 지역', '독서 음악 주소', '꺼 둔 기능', '화면 테마'];
+  '계정 확인', '계정 종류', '대표 색', '날씨 지역', '독서 음악 주소', '꺼 둔 기능', '화면 테마', '선생님 말씀'];
 // 나이스 출결 기호 (종류 × 구분)
 const ATT = { '결석': { '질병': '♡', '미인정': '♥', '기타': '▲', '출석인정': '△' }, '지각': { '질병': '#', '미인정': 'X', '기타': '≠', '출석인정': '◁' },
   '조퇴': { '질병': '@', '미인정': '◎', '기타': '∽', '출석인정': '▷' }, '결과': { '질병': '☆', '미인정': '◇', '기타': '=', '출석인정': '▽' } };
@@ -1206,7 +1206,7 @@ function saveLayout(code, pw, json) { guard_(code); tpw_(pw); JSON.parse(json); 
 function saveSetting(code, pw, key, value) {
   guard_(code); tpw_(pw);
   if (SETTABLE.indexOf(key) < 0) throw new Error('여기서는 바꿀 수 없는 항목이에요: ' + key);
-  value = String(value == null ? '' : value).trim().slice(0, 300);
+  value = String(value == null ? '' : value).trim().slice(0, key === '선생님 말씀' ? 600 : 300);
   if (key === '학생 수' && !(Number(value) >= 1 && Number(value) <= 40)) throw new Error('학생 수는 1 ~ 40명이에요.');
   if (key === '지금 활동' && !value) throw new Error('활동 이름을 적어 주세요.');
   let place = null;
@@ -1897,7 +1897,7 @@ async function geocode_(name) {
 async function saveSetting(code, pw, key, value) {
   guard_(code); tpw_(pw);
   if (SETTABLE.indexOf(key) < 0) throw new Error('여기서는 바꿀 수 없는 항목이에요: ' + key);
-  value = String(value == null ? '' : value).trim().slice(0, 300);
+  value = String(value == null ? '' : value).trim().slice(0, key === '선생님 말씀' ? 600 : 300);
   if (key === '학생 수' && !(Number(value) >= 1 && Number(value) <= 40)) throw new Error('학생 수는 1 ~ 40명이에요.');
   if (key === '지금 활동' && !value) throw new Error('활동 이름을 적어 주세요.');
   let place = null;
