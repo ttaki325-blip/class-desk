@@ -738,14 +738,16 @@
     if (t.id === "mboxBtn") { if (!EDIT) kbOpen(); }
   });
   function onEnter(id, fn) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing && this.value.trim() && D) fn(this); }); }
-  onEnter("memoText", function (el) { var r = memoSend($("memoWho").value, el.value.trim()); if (r === true) { el.value = ""; $("memoWho").value = ""; } });
+  onEnter("memoText", function (el) { var r = memoSend($("memoWho").value, el.value.trim()); if (r === true) { el.value = ""; $("memoWho").value = ""; memoWhoFill(); } });
   // 누가: 명부에서만 고른다 (익명 · 다른 이름 쓰기 막기)
   function memoLabel(s) { return s.no + "번 " + s.name; }
+  // 카드의 '누가?'는 단추: 누르면 (손가락이든 마우스든) 이름 고르기 판이 뜬다
   function memoWhoFill() {
-    if (!D) return; var sel = $("memoWho"), sig = D.students.map(memoLabel).join("|");
-    if (sel._sig === sig) return; var v = sel.value; sel._sig = sig;
-    sel.innerHTML = '<option value="">누가?</option>' + D.students.map(function (s) { return '<option value="' + esc(memoLabel(s)) + '">' + esc(memoLabel(s)) + "</option>"; }).join(""); sel.value = v;
+    if (!D) return; var v = $("memoWho").value;
+    if (v && !D.students.some(function (s) { return memoLabel(s) === v; })) v = $("memoWho").value = "";
+    $("memoWhoBtn").textContent = v || "누가?"; $("memoWhoBtn").style.color = v ? "#2c2343" : "";
   }
+  $("memoWhoBtn").addEventListener("click", function () { kbOpen("who"); });
   // ── 고운 말 거르기: 욕설 · 비속어가 있으면 보내지 않고 다시 쓰게 한다 ──
   var BADW = ["시발", "씨발", "씨팔", "시팔", "쉬발", "쓰발", "씨빨", "시바", "씨바", "ㅅㅂ", "ㅆㅂ", "ㅅ1ㅂ", "ㅅㅃ", "병신", "븅신", "빙신", "ㅂㅅ", "ㅄ", "좆", "존나", "졸라", "ㅈㄴ", "개새", "개색", "개세끼", "새끼", "색히", "섹히", "ㅅㄲ", "지랄", "ㅈㄹ", "미친놈", "미친년", "미친새", "미틴", "ㅁㅊ", "닥쳐", "닥치", "꺼져", "엿먹", "니미", "느금", "니애미", "니엄마", "애미", "애비", "염병", "옘병", "썅", "쌍놈", "쌍년", "등신", "찐따", "찐다", "또라이", "돌아이", "ㄷㄹㅇ", "멍청이", "바보새", "뒤져", "뒤질", "디져", "fuck", "fuk", "shit", "bitch", "ssibal", "sibal"];
   var BADOK = ["시발점", "시발역", "새끼손가락", "새끼발가락", "새끼고양이", "새끼강아지", "새끼오리", "새끼곰", "새끼새", "시바견", "시바이누", "닥치는대로"];
@@ -834,7 +836,7 @@
   }
   $("kbM").addEventListener("pointerdown", function (e) {
     var b = e.target.closest("[data-kk]"), f = e.target.closest("[data-kbf]"), nm = e.target.closest("[data-kbn]");
-    if (nm) { e.preventDefault(); KB.who = nm.dataset.kbn; KB.f = "text"; kbDraw(); kbShow(); $("kbHint").textContent = KB.who + " · 이제 남길 말을 써요"; return; }
+    if (nm) { e.preventDefault(); KB.who = nm.dataset.kbn; $("memoWho").value = KB.who; memoWhoFill(); KB.f = "text"; kbDraw(); kbShow(); $("kbHint").textContent = KB.who + " · 이제 남길 말을 써요"; return; }
     if (f) { if (f.dataset.kbf === "who") kbNames(); else { KB.f = "text"; kbDraw(); kbShow(); } return; }
     if (!b) return;
     if (KB.f !== "text") return;
@@ -851,7 +853,7 @@
       if (sr === false) { $("kbHint").textContent = "🙅 고운 말로 다시 써 볼까요? 우리 반은 존중하는 말을 써요"; return; }
       if (sr === "wait") { $("kbHint").textContent = "⏳ 조금 뒤에 다시 보내 주세요 (30초에 한 번)"; return; }
       if (sr !== true) return;
-      KB.who = ""; KB.keys = { who: [], text: [] }; $("memoWho").value = $("memoText").value = ""; closeModal("kbM"); return;
+      KB.who = ""; KB.keys = { who: [], text: [] }; $("memoWho").value = $("memoText").value = ""; memoWhoFill(); closeModal("kbM"); return;
     }
     ks.push(k);
     if (hanCompose(ks).length > KB.max[KB.f]) { ks.pop(); $("kbHint").textContent = "더 길게는 못 써요"; }
@@ -859,7 +861,8 @@
     kbShow();
   });
   // 쓰는 칸을 손가락으로 누르면 화면 키보드
-  ["memoWho", "memoText"].forEach(function (id) { $(id).addEventListener("pointerdown", function (e) { if (e.pointerType === "touch" || e.pointerType === "pen") { e.preventDefault(); kbOpen(id === "memoWho" ? "who" : "text"); } }); });
+  // 남길 말 칸: 전자칠판(손가락 · 펜)은 화면 키보드. 마우스로 눌러도 이름을 아직 안 골랐으면 이름부터
+  $("memoText").addEventListener("pointerdown", function (e) { if (e.pointerType === "touch" || e.pointerType === "pen" || !$("memoWho").value) { e.preventDefault(); kbOpen("text"); } });
   onEnter("todoText", function (el) {
     var text = el.value.trim(), tmp = "tmp" + Date.now(); el.value = "";
     write("addTodo", [TPW, text], { busy: "할 일 추가", mut: function (d) { d.todos.push({ "번호": tmp, "날짜": d.today, "할 일": text, "완료": "아니오" }); },
