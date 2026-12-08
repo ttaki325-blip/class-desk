@@ -17,7 +17,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="desk.css?v=my37">
+<link rel="stylesheet" href="desk.css?v=my38">
 <script src="https://accounts.google.com/gsi/client" async></script>
 <!--
   우리반 바탕화면 앱판 (kimman.kr/desk) — GAS판 v3.0 화면에 구글 시트 직접 연결을 더한 것 — 화면 · 만든 사람 김맨 (https://kimman.kr) · CC BY-SA 4.0 · 주문대
@@ -334,6 +334,22 @@
   #fx{position:fixed; inset:0; pointer-events:none; z-index:70}
 
   /* 모달 공통 */
+  /* 화면 키보드 (전자칠판용) */
+  #kbM{z-index:84; place-items:end center}
+  .kbbox{width:min(1180px,98vw)!important; padding:18px 20px 16px!important; border-radius:26px 26px 0 0!important; margin:0}
+  .kb-top{display:flex; align-items:center; gap:10px; margin-bottom:10px} .kb-top h3{margin:0; font-size:26px; flex:1}
+  .kb-fields{display:flex; gap:10px} .kb-f{display:flex; align-items:center; gap:10px; border:2px solid #e4dcf0; border-radius:16px; padding:10px 14px; min-height:62px; cursor:pointer; background:#faf8fd; font-size:26px; font-weight:800; overflow:hidden}
+  .kb-f b{font-size:15px; color:var(--sub); flex:none} .kb-f.kbig{flex:1} #kbWho{flex:0 0 220px}
+  .kb-f.on{border-color:#c9636d; background:#fff; box-shadow:0 0 0 4px rgba(201,99,109,.15)}
+  .kb-v{white-space:pre-wrap; word-break:break-all; min-width:0} .kb-c{display:none; width:3px; height:30px; background:#c9636d; animation:blink 1s step-end infinite; flex:none; margin-left:-8px}
+  .kb-f.on .kb-c{display:block} @keyframes blink{50%{opacity:0}}
+  .kb-hint{font-size:14px; color:var(--sub); margin:8px 2px 10px; font-weight:700}
+  .kb{display:flex; flex-direction:column; gap:8px; user-select:none; -webkit-user-select:none; touch-action:manipulation}
+  .kb-row{display:flex; gap:8px; justify-content:center}
+  .kb-k{flex:1 1 0; max-width:96px; height:clamp(54px,7.4vh,76px); border:0; border-radius:14px; background:#f1edf7; color:#2c2343; font-size:clamp(22px,3vh,32px); font-weight:800; font-family:inherit; cursor:pointer; box-shadow:0 3px 0 #d9d1e6}
+  .kb-k:active, .kb-k.hit{transform:translateY(2px); box-shadow:0 1px 0 #d9d1e6; background:#e6dff2}
+  .kb-k.fn{background:#e4e0ec; font-size:clamp(16px,2.2vh,22px); max-width:150px; flex-grow:1.5} .kb-k.on{background:#c9636d; color:#fff; box-shadow:0 3px 0 #9b4450}
+  .kb-k.sp{max-width:none; flex-grow:6} .kb-k.go{background:linear-gradient(135deg,#e88aa2,#c9636d); color:#fff; max-width:200px; flex-grow:2.4; box-shadow:0 3px 0 #9b4450; font-size:clamp(18px,2.6vh,26px)}
   .modal{position:fixed; inset:0; z-index:80; display:none; place-items:center; background:rgba(24,18,52,.4); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px)}
   .modal.on{display:grid; animation:fade .25s}
   @keyframes fade{from{opacity:0}}
@@ -1074,7 +1090,7 @@ if (/[?&]tools\b/.test(location.search)) document.documentElement.classList.add(
         <path d="M62 52h36v24H62z" fill="#fff"/><path d="M62 52l18 13 18-13" fill="none" stroke="#e88aa2" stroke-width="3" stroke-linejoin="round"/>
       </svg></button>
       <div class="memo-main">
-        <div class="add"><input class="field" id="memoWho" placeholder="누가" maxlength="10" style="width:76px; flex:none" aria-label="누가"><input class="field" id="memoText" placeholder="선생님이 안 계실 때 남길 말, Enter" maxlength="80" aria-label="선생님께 남길 말"></div>
+        <div class="add"><input class="field" id="memoWho" placeholder="누가" maxlength="10" style="width:76px; flex:none" aria-label="누가"><input class="field" id="memoText" placeholder="우체통을 누르면 화면 키보드가 나와요" maxlength="80" aria-label="선생님께 남길 말"></div>
         <ul class="list" id="memos"></ul></div></div>
     <div class="tools"></div></section>
 
@@ -1089,6 +1105,12 @@ if (/[?&]tools\b/.test(location.search)) document.documentElement.classList.add(
 
 <div class="kidlock" id="kidLock" aria-hidden="true"><button class="unlock" id="kidUnlock" type="button" aria-label="잠금 풀기 (선생님 비밀번호)"></button><div class="lockmsg">잠겨 있어요 · 선생님만 풀 수 있어요</div></div>
 <!-- 모달 · 서랍 · 오버레이 -->
+<div class="modal" id="kbM" role="dialog" aria-modal="true" aria-label="선생님께 남겨요"><div class="mbox kbbox">
+  <div class="kb-top"><h3>✉️ 선생님께 남겨요</h3><button class="btn ghost" data-close="kbM">닫기</button></div>
+  <div class="kb-fields"><div class="kb-f" id="kbWho" data-kbf="who"><b>누가</b><span class="kb-v"></span><i class="kb-c"></i></div>
+    <div class="kb-f kbig on" id="kbText" data-kbf="text"><b>남길 말</b><span class="kb-v"></span><i class="kb-c"></i></div></div>
+  <div class="kb-hint" id="kbHint">칸을 누르고 아래 글자를 눌러요 · 다 쓰면 [보내기]</div>
+  <div class="kb" id="kb"></div></div></div>
 <div class="modal" id="tlock" role="dialog" aria-modal="true" aria-label="선생님 비밀번호"><div class="mbox"><h3>선생님 모드</h3><p>선생님 비밀번호를 넣어 주세요. (시트 '설정' 탭)</p>
   <input class="pw" id="tpw" type="password" inputmode="numeric" maxlength="20" aria-label="선생님 비밀번호" aria-describedby="tpwHint">
   <p id="tpwHint" style="margin:10px 0 12px; padding:10px 14px; border-radius:12px; background:#fff4d6; border:1px solid #f0c75e; color:#6b4a00; font-size:15px; font-weight:700; text-align:center; line-height:1.5">처음 비밀번호는 <b style="font-size:19px; letter-spacing:.08em; color:#c2410c">1234</b> 입니다<br><span style="font-weight:600; font-size:13px; color:#7a5c12">바꾸려면 서랍 &gt; 설정 &gt; 선생님 비밀번호 바꾸기</span></p><div style="display:flex; gap:8px"><button class="btn" id="tpwGo" style="flex:1">열기</button><button class="btn ghost" data-close="tlock">닫기</button></div>
@@ -1182,11 +1204,11 @@ if (/[?&]tools\b/.test(location.search)) document.documentElement.classList.add(
 
 <div class="desk-start" id="deskStart" role="dialog" aria-modal="true" aria-label="우리반 바탕화면 시작" hidden></div>
 <div class="desk-link" id="deskLink" role="status" aria-live="polite" hidden></div>
-<script src="config.js?v=my37"></script>
-<script src="gs.js?v=my37"></script>
-<script src="core.js?v=my37"></script>
-<script src="bridge.js?v=my37"></script>
+<script src="config.js?v=my38"></script>
+<script src="gs.js?v=my38"></script>
+<script src="core.js?v=my38"></script>
+<script src="bridge.js?v=my38"></script>
 <script src="qrcode.js?v=1"></script>
-<script src="app.js?v=my37"></script>
+<script src="app.js?v=my38"></script>
 </body>
 </html>

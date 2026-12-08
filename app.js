@@ -709,15 +709,91 @@
     if (t.dataset.md) { var mn = t.dataset.md; write("delMemo", [TPW, mn], { busy: "쪽지 지우는 중", mut: function (d) { d.memos = d.memos.filter(function (x) { return String(x["번호"]) !== mn; }); } }); }
     if (t.id === "ttEdit") openDrawer("tt");
     if (t.id === "calEdit") openDrawer("ev");
-    if (t.id === "mboxBtn") { if (!EDIT) $("memoText").focus(); }
+    if (t.id === "mboxBtn") { if (!EDIT) kbOpen(); }
   });
   function onEnter(id, fn) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing && this.value.trim() && D) fn(this); }); }
-  onEnter("memoText", function (el) {
-    var who = $("memoWho").value.trim(), text = el.value.trim(), tmp = "tmp" + Date.now(); el.value = "";
+  onEnter("memoText", function (el) { memoSend($("memoWho").value.trim(), el.value.trim()); el.value = ""; });
+  function memoSend(who, text) {
+    var tmp = "tmp" + Date.now();
     write("addMemo", [who, text], { busy: "선생님께 남기는 중", mut: function (d) { d.memos.unshift({ "번호": tmp, "시각": nowStamp(), "누가": who, "내용": text }); d.memos = d.memos.slice(0, 6); },
       after: function (r) { D.memos.forEach(function (m) { if (m["번호"] === tmp && r && r.no) m["번호"] = r.no; }); }, msg: "선생님께 남겼어요",
       fx: function () { var c = $("memoCard"); c.classList.remove("got"); void c.offsetWidth; c.classList.add("got"); setTimeout(function () { c.classList.remove("got"); }, 1000); } });
+  }
+  // ── 화면 키보드: 전자칠판에서 손가락으로 한글을 쓴다 (두벌식, 낱자를 모아 글자로) ──
+  var HCHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", HJUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ",
+    HJONG = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"],
+    HVV = { "ㅗㅏ": "ㅘ", "ㅗㅐ": "ㅙ", "ㅗㅣ": "ㅚ", "ㅜㅓ": "ㅝ", "ㅜㅔ": "ㅞ", "ㅜㅣ": "ㅟ", "ㅡㅣ": "ㅢ" },
+    HFF = { "ㄱㅅ": "ㄳ", "ㄴㅈ": "ㄵ", "ㄴㅎ": "ㄶ", "ㄹㄱ": "ㄺ", "ㄹㅁ": "ㄻ", "ㄹㅂ": "ㄼ", "ㄹㅅ": "ㄽ", "ㄹㅌ": "ㄾ", "ㄹㅍ": "ㄿ", "ㄹㅎ": "ㅀ", "ㅂㅅ": "ㅄ" };
+  function isC(t) { return HCHO.indexOf(t) >= 0; } function isV(t) { return HJUNG.indexOf(t) >= 0; }
+  // 누른 낱자들(배열)을 처음부터 모아서 글자로 만든다 → 지우기는 낱자 하나씩
+  function hanCompose(keys) {
+    var out = "", c = null;
+    function flush() {
+      if (!c) return;
+      if (c.c && c.v) out += String.fromCharCode(0xAC00 + (HCHO.indexOf(c.c) * 21 + HJUNG.indexOf(c.v)) * 28 + (c.f ? HJONG.indexOf(c.f.length > 1 ? HFF[c.f.join("")] : c.f[0]) : 0));
+      else out += c.c || c.v;
+      c = null;
+    }
+    keys.forEach(function (t) {
+      if (isC(t)) {
+        if (c && c.c && c.v && !c.f && HJONG.indexOf(t) > 0) { c.f = [t]; return; }
+        if (c && c.f && c.f.length === 1 && HFF[c.f[0] + t]) { c.f.push(t); return; }
+        flush(); c = { c: t };
+      } else if (isV(t)) {
+        if (c && c.c && !c.v) { c.v = t; return; }
+        if (c && c.v && !c.f && HVV[c.v + t]) { c.v = HVV[c.v + t]; return; }
+        if (c && c.f) { var mv = c.f.pop(); if (!c.f.length) delete c.f; flush(); c = { c: mv, v: t }; return; }
+        flush(); c = { v: t };
+      } else { flush(); out += t; }
+    });
+    flush(); return out;
+  }
+  var KB = { f: "text", keys: { who: [], text: [] }, han: true, sh: false, max: { who: 10, text: 80 } };
+  var KBH = [["ㅂ", "ㅈ", "ㄷ", "ㄱ", "ㅅ", "ㅛ", "ㅕ", "ㅑ", "ㅐ", "ㅔ"], ["ㅁ", "ㄴ", "ㅇ", "ㄹ", "ㅎ", "ㅗ", "ㅓ", "ㅏ", "ㅣ"], ["ㅋ", "ㅌ", "ㅊ", "ㅍ", "ㅠ", "ㅜ", "ㅡ"]],
+    KBHS = { "ㅂ": "ㅃ", "ㅈ": "ㅉ", "ㄷ": "ㄸ", "ㄱ": "ㄲ", "ㅅ": "ㅆ", "ㅐ": "ㅒ", "ㅔ": "ㅖ" },
+    KBE = [["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], ["a", "s", "d", "f", "g", "h", "j", "k", "l"], ["z", "x", "c", "v", "b", "n", "m"]];
+  function kbKey(k, cls, lab) { return '<button type="button" class="kb-k' + (cls ? " " + cls : "") + '" data-kk="' + esc(k) + '">' + (lab || esc(k)) + "</button>"; }
+  function kbDraw() {
+    var L = KB.han ? KBH : KBE, sh = KB.sh;
+    var lab = function (k) { return KB.han ? (sh && KBHS[k] || k) : (sh ? k.toUpperCase() : k); };
+    var rows = [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map(function (k) { return kbKey(k); }).join("")];
+    L.forEach(function (r, i) {
+      var h = r.map(function (k) { return kbKey(lab(k)); }).join("");
+      if (i === 2) h = kbKey("SHIFT", "fn" + (sh ? " on" : ""), "⇧ " + (KB.han ? "쌍자음" : "대문자")) + h + kbKey("BS", "fn", "⌫ 지우기");
+      rows.push(h);
+    });
+    rows.push(kbKey("HAN", "fn", KB.han ? "한 → A" : "A → 한") + ["!", "?", ".", ","].map(function (k) { return kbKey(k); }).join("") + kbKey(" ", "sp", "띄어쓰기") + ["~", "♥"].map(function (k) { return kbKey(k); }).join("") + kbKey("GO", "go", "✉️ 보내기"));
+    $("kb").innerHTML = rows.map(function (r) { return '<div class="kb-row">' + r + "</div>"; }).join("");
+  }
+  function kbShow() {
+    ["who", "text"].forEach(function (f) { var el = f === "who" ? $("kbWho") : $("kbText"); el.querySelector(".kb-v").textContent = hanCompose(KB.keys[f]); el.classList.toggle("on", KB.f === f); });
+  }
+  function kbOpen(f) {
+    if (EDIT || !D) return;
+    KB.keys = { who: Array.from($("memoWho").value), text: Array.from($("memoText").value) }; KB.f = f || (KB.keys.who.length ? "text" : "who"); KB.sh = false;
+    kbDraw(); kbShow(); openModal("kbM"); $("kbHint").textContent = "칸을 누르고 아래 글자를 눌러요 · 다 쓰면 [보내기]";
+  }
+  $("kbM").addEventListener("pointerdown", function (e) {
+    var b = e.target.closest("[data-kk]"), f = e.target.closest("[data-kbf]");
+    if (f) { KB.f = f.dataset.kbf; kbShow(); return; }
+    if (!b) return;
+    e.preventDefault(); poke(); b.classList.add("hit"); setTimeout(function () { b.classList.remove("hit"); }, 120);
+    var k = b.dataset.kk, ks = KB.keys[KB.f];
+    if (k === "SHIFT") { KB.sh = !KB.sh; kbDraw(); return; }
+    if (k === "HAN") { KB.han = !KB.han; KB.sh = false; kbDraw(); return; }
+    if (k === "BS") { ks.pop(); kbShow(); return; }
+    if (k === "GO") {
+      var who = hanCompose(KB.keys.who).trim(), text = hanCompose(KB.keys.text).trim();
+      if (!text) { KB.f = "text"; kbShow(); $("kbHint").textContent = "남길 말을 먼저 써 주세요"; return; }
+      memoSend(who, text); KB.keys = { who: [], text: [] }; $("memoWho").value = $("memoText").value = ""; closeModal("kbM"); return;
+    }
+    ks.push(k);
+    if (hanCompose(ks).length > KB.max[KB.f]) { ks.pop(); $("kbHint").textContent = "더 길게는 못 써요"; }
+    if (KB.sh) { KB.sh = false; kbDraw(); }
+    kbShow();
   });
+  // 쓰는 칸을 손가락으로 누르면 화면 키보드
+  ["memoWho", "memoText"].forEach(function (id) { $(id).addEventListener("pointerdown", function (e) { if (e.pointerType === "touch" || e.pointerType === "pen") { e.preventDefault(); kbOpen(id === "memoWho" ? "who" : "text"); } }); });
   onEnter("todoText", function (el) {
     var text = el.value.trim(), tmp = "tmp" + Date.now(); el.value = "";
     write("addTodo", [TPW, text], { busy: "할 일 추가", mut: function (d) { d.todos.push({ "번호": tmp, "날짜": d.today, "할 일": text, "완료": "아니오" }); },
