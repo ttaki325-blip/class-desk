@@ -819,14 +819,14 @@
     $("kb").innerHTML = rows.map(function (r) { return '<div class="kb-row">' + r + "</div>"; }).join("");
   }
   function kbShow() {
-    $("kbWho").querySelector(".kb-v").textContent = KB.who || ""; $("kbWho").classList.toggle("on", KB.f === "who");
+    $("kbWho").querySelector(".kb-v").textContent = KB.who || ""; $("kbWho").classList.toggle("on", KB.f === "who"); $("kbWho").classList.toggle("has", !!KB.who && KB.f !== "who");
     $("kbText").querySelector(".kb-v").textContent = hanCompose(KB.keys.text); $("kbText").classList.toggle("on", KB.f === "text");
   }
   // 이름 고르기 판 (키보드 자리에)
   function kbNames() {
     KB.f = "who"; kbShow();
-    $("kb").innerHTML = '<div class="kb-names">' + D.students.map(function (s) { return '<button type="button" class="kb-nm' + (s.sex === "남" ? " m" : s.sex === "여" ? " f" : "") + '" data-kbn="' + esc(memoLabel(s)) + '"><small>' + s.no + "</small>" + esc(s.name) + "</button>"; }).join("") + "</div>";
-    $("kbHint").textContent = "👆 먼저 내 이름을 골라요 (이름을 고르지 않으면 보낼 수 없어요)";
+    $("kb").innerHTML = '<div class="kb-names">' + D.students.map(function (s) { return '<button type="button" class="kb-nm' + (s.sex === "남" ? " m" : s.sex === "여" ? " f" : "") + (KB.who === memoLabel(s) ? " cur" : "") + '" data-kbn="' + esc(memoLabel(s)) + '"><small>' + s.no + "</small>" + esc(s.name) + "</button>"; }).join("") + "</div>";
+    $("kbHint").textContent = KB.who ? "👆 바꿀 이름을 골라요 (지금: " + KB.who + ")" : "👆 먼저 내 이름을 골라요 (이름을 고르지 않으면 보낼 수 없어요)";
   }
   function kbOpen(f) {
     if (EDIT || !D) return;

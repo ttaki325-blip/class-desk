@@ -17,7 +17,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="desk.css?v=my44">
+<link rel="stylesheet" href="desk.css?v=my45">
 <script src="https://accounts.google.com/gsi/client" async></script>
 <!--
   우리반 바탕화면 앱판 (kimman.kr/desk) — GAS판 v3.0 화면에 구글 시트 직접 연결을 더한 것 — 화면 · 만든 사람 김맨 (https://kimman.kr) · CC BY-SA 4.0 · 주문대
@@ -353,6 +353,8 @@
   .kb-v{white-space:pre-wrap; word-break:break-all; min-width:0} .kb-c{display:none; width:3px; height:24px; background:#c9636d; animation:blink 1s step-end infinite; flex:none; margin-left:-8px}
   .kb-f.on .kb-c{display:block} @keyframes blink{50%{opacity:0}}
   .mwho{width:118px; flex:none; text-align:left; cursor:pointer; color:var(--sub); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  #kbWho{flex:0 0 280px!important; font-size:19px} #kbWho .kb-v{white-space:nowrap} .kb-chg{display:none; margin-left:auto; flex:none; font-size:13px; font-weight:800; color:#fff; background:#c9636d; border-radius:999px; padding:6px 10px; box-shadow:0 2px 0 #9b4450}
+  #kbWho.has .kb-chg{display:inline-block} .kb-nm.cur{outline:3px solid #c9636d; background:#fff}
   .kb-names{display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:6px; max-height:38vh; overflow:auto; padding:2px}
   .kb-nm{height:clamp(42px,5.2vh,54px); border:0; border-radius:12px; background:#f1edf7; font-family:inherit; font-size:clamp(15px,2vh,21px); font-weight:800; color:#2c2343; cursor:pointer; box-shadow:0 3px 0 #d9d1e6}
   .kb-nm small{font-size:.7em; color:var(--sub); margin-right:6px} .kb-nm:active{transform:translateY(2px)}
@@ -1127,7 +1129,7 @@ if (/[?&]tools\b/.test(location.search)) document.documentElement.classList.add(
   <p class="sp-note">이 화면은 선생님만 써요 · 휴대폰 홈 화면에 추가해 두면 편해요</p></div>
 <div class="modal" id="kbM" role="dialog" aria-modal="true" aria-label="선생님께 남겨요"><div class="mbox kbbox">
   <div class="kb-top"><h3>✉️ 선생님께 남겨요</h3><button class="btn ghost" data-close="kbM">닫기</button></div>
-  <div class="kb-fields"><div class="kb-f" id="kbWho" data-kbf="who"><b>누가</b><span class="kb-v"></span><i class="kb-c"></i></div>
+  <div class="kb-fields"><div class="kb-f" id="kbWho" data-kbf="who"><b>누가</b><span class="kb-v"></span><i class="kb-c"></i><span class="kb-chg" id="kbChg">이름 바꾸기</span></div>
     <div class="kb-f kbig on" id="kbText" data-kbf="text"><b>남길 말</b><span class="kb-v"></span><i class="kb-c"></i></div></div>
   <div class="kb-hint" id="kbHint">칸을 누르고 아래 글자를 눌러요 · 다 쓰면 [보내기]</div>
   <div class="kb" id="kb"></div></div></div>
@@ -1224,11 +1226,11 @@ if (/[?&]tools\b/.test(location.search)) document.documentElement.classList.add(
 
 <div class="desk-start" id="deskStart" role="dialog" aria-modal="true" aria-label="우리반 바탕화면 시작" hidden></div>
 <div class="desk-link" id="deskLink" role="status" aria-live="polite" hidden></div>
-<script src="config.js?v=my44"></script>
-<script src="gs.js?v=my44"></script>
-<script src="core.js?v=my44"></script>
-<script src="bridge.js?v=my44"></script>
+<script src="config.js?v=my45"></script>
+<script src="gs.js?v=my45"></script>
+<script src="core.js?v=my45"></script>
+<script src="bridge.js?v=my45"></script>
 <script src="qrcode.js?v=1"></script>
-<script src="app.js?v=my44"></script>
+<script src="app.js?v=my45"></script>
 </body>
 </html>
