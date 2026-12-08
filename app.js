@@ -737,7 +737,7 @@
     if (t.id === "mboxBtn") { if (!EDIT) kbOpen(); }
   });
   function onEnter(id, fn) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing && this.value.trim() && D) fn(this); }); }
-  onEnter("memoText", function (el) { if (memoSend($("memoWho").value.trim(), el.value.trim()) !== false) el.value = ""; });
+  onEnter("memoText", function (el) { var r = memoSend($("memoWho").value.trim(), el.value.trim()); if (r !== false && r !== "wait") el.value = ""; });
   // ── 고운 말 거르기: 욕설 · 비속어가 있으면 보내지 않고 다시 쓰게 한다 ──
   var BADW = ["시발", "씨발", "씨팔", "시팔", "쉬발", "쓰발", "씨빨", "시바", "씨바", "ㅅㅂ", "ㅆㅂ", "ㅅ1ㅂ", "ㅅㅃ", "병신", "븅신", "빙신", "ㅂㅅ", "ㅄ", "좆", "존나", "졸라", "ㅈㄴ", "개새", "개색", "개세끼", "새끼", "색히", "섹히", "ㅅㄲ", "지랄", "ㅈㄹ", "미친놈", "미친년", "미친새", "미틴", "ㅁㅊ", "닥쳐", "닥치", "꺼져", "엿먹", "니미", "느금", "니애미", "니엄마", "애미", "애비", "염병", "옘병", "썅", "쌍놈", "쌍년", "등신", "찐따", "찐다", "또라이", "돌아이", "ㄷㄹㅇ", "멍청이", "바보새", "뒤져", "뒤질", "디져", "fuck", "fuk", "shit", "bitch", "ssibal", "sibal"];
   var BADOK = ["시발점", "시발역", "새끼손가락", "새끼발가락", "새끼고양이", "새끼강아지", "새끼오리", "새끼곰", "새끼새", "시바견", "시바이누", "닥치는대로"];
@@ -747,11 +747,17 @@
     for (var i = 0; i < BADW.length; i++) if (x.indexOf(BADW[i]) >= 0) return true;
     return false;
   }
+  var MEMO_LAST = { t: 0, text: "" };
   function memoSend(who, text) {
-    if (badWord(who) || badWord(text)) { toast("고운 말로 다시 써 볼까요? 🙂"); return false; }
+    // 걸러진 말도 보이지 않게 기록만 남긴다 (선생님 서랍에서 확인)
+    if (badWord(who) || badWord(text)) { if (D && text) google.script.run.withFailureHandler(function () {}).addMemo(CODE, who, text, "bad"); toast("고운 말로 다시 써 볼까요? 🙂"); return false; }
+    var gap = Date.now() - MEMO_LAST.t;
+    if (gap < 30000) { toast("잠깐! " + Math.ceil((30000 - gap) / 1000) + "초 뒤에 다시 남길 수 있어요"); return "wait"; }
+    if (text === MEMO_LAST.text) { toast("똑같은 말은 한 번만 남겨요"); return "wait"; }
+    MEMO_LAST = { t: Date.now(), text: text };
     var tmp = "tmp" + Date.now();
     write("addMemo", [who, text], { busy: "선생님께 남기는 중", mut: function (d) { d.memos.unshift({ "번호": tmp, "시각": nowStamp(), "누가": who, "내용": text }); d.memos = d.memos.slice(0, 6); },
-      after: function (r) { D.memos.forEach(function (m) { if (m["번호"] === tmp && r && r.no) m["번호"] = r.no; }); }, msg: "선생님께 남겼어요",
+      after: function (r) { D.memos.forEach(function (m) { if (m["번호"] === tmp && r && r.no) m["번호"] = r.no; }); drawMemos(); }, msg: "선생님께 남겼어요",
       fx: function () { var c = $("memoCard"); c.classList.remove("got"); void c.offsetWidth; c.classList.add("got"); setTimeout(function () { c.classList.remove("got"); }, 1000); } });
   }
   // ── 화면 키보드: 전자칠판에서 손가락으로 한글을 쓴다 (두벌식, 낱자를 모아 글자로) ──
@@ -820,7 +826,9 @@
     if (k === "GO") {
       var who = hanCompose(KB.keys.who).trim(), text = hanCompose(KB.keys.text).trim();
       if (!text) { KB.f = "text"; kbShow(); $("kbHint").textContent = "남길 말을 먼저 써 주세요"; return; }
-      if (memoSend(who, text) === false) { $("kbHint").textContent = "🙅 고운 말로 다시 써 볼까요? 우리 반은 존중하는 말을 써요"; return; }
+      var sr = memoSend(who, text);
+      if (sr === false) { $("kbHint").textContent = "🙅 고운 말로 다시 써 볼까요? 우리 반은 존중하는 말을 써요"; return; }
+      if (sr === "wait") { $("kbHint").textContent = "⏳ 조금 뒤에 다시 보내 주세요 (30초에 한 번)"; return; }
       KB.keys = { who: [], text: [] }; $("memoWho").value = $("memoText").value = ""; closeModal("kbM"); return;
     }
     ks.push(k);
@@ -1573,6 +1581,15 @@
     else { saySet(v); if ($("sayInSt")) $("sayInSt").textContent = "칠판에 보이는 중 · 잠시 뒤 저장돼요"; }
   }
   $("dbody").addEventListener("input", function (e) { if (e.target.id === "sayIn") sayFromDrawer(e.target.value); });
+  $("dbody").addEventListener("click", function (e) {
+    if (e.target.id !== "memoLogBtn") return;
+    $("memoLog").innerHTML = '<p class="muted">불러오는 중…</p>';
+    google.script.run.withSuccessHandler(function (list) {
+      var row = function (m) { var bad = /걸러짐/.test(m.st), del = /지움/.test(m.st);
+        return '<tr' + (bad ? ' style="background:#fff0f0"' : del ? ' style="color:#9aa"' : "") + '><td class="num" style="white-space:nowrap">' + esc(String(m.t).slice(5)) + "</td><td>" + esc(m.who || "-") + "</td><td style='text-align:left'>" + esc(m.text) + "</td><td style='white-space:nowrap; font-size:12px'>" + (bad ? "🚫 " : del ? "🗑 " : "") + esc(m.st || "보임") + "</td></tr>"; };
+      $("memoLog").innerHTML = (list && list.length) ? '<div style="max-height:360px; overflow:auto"><table class="tbl"><tr><th>시각</th><th>누가</th><th>내용</th><th>상태</th></tr>' + list.map(row).join("") + "</table></div>" : '<p class="muted">아직 기록이 없어요</p>';
+    }).withFailureHandler(function (er) { $("memoLog").innerHTML = ""; fail(er); }).memoLog(CODE, TPW);
+  });
   $("dbody").addEventListener("click", function (e) { if (e.target.id === "sayQR") { var bx = $("sayQRBox"); if (bx) bx.hidden = !bx.hidden; } });
   $("dbody").addEventListener("click", function (e) { if (e.target.id === "sayClr") { var t = $("sayIn"); if (t) { t.value = ""; t.focus(); } sayFromDrawer(""); } });
   $("dbody").addEventListener("change", function (e) { if (e.target.id === "ntPicIn2") { var f = e.target.files, d = NT.d; ntPicAdd(d, f); return; } });
@@ -1810,6 +1827,7 @@
       '<div id="sayQRBox" hidden style="margin-top:10px; display:flex; gap:14px; align-items:center; flex-wrap:wrap"><div style="width:150px; height:150px; background:#fff; padding:6px; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,.15)">' + (function () { try { return qrSVG(location.origin + location.pathname + "?say=1"); } catch (e) { return ""; } })() + '</div>' +
       '<div class="muted" style="font-size:13px; line-height:1.6; flex:1; min-width:200px">휴대폰 카메라로 찍으면 열려요.<br><b style="word-break:break-all">' + esc(location.origin + location.pathname + "?say=1") + '</b><br>처음 한 번 구글 로그인과 선생님 비밀번호를 넣으면, 휴대폰에서 적는 대로 몇 초 안에 칠판에 보여요.</div></div></div>' +
       lessonTodayHTML() +
+      '<div class="dsec"><h4>' + ico("chat") + '선생님께 남겨요 기록 <button class="btn ghost sm" id="memoLogBtn" style="margin-left:auto">기록 보기</button></h4><p class="muted" style="font-size:12.5px">아이들이 남긴 쪽지는 지워도 시트 <b>쪽지</b> 탭에 남아요. 고운 말 필터에 걸린 글도 보내지지는 않지만 시각과 함께 기록돼요.</p><div id="memoLog"></div></div>' +
       '<div class="dsec"><h4>' + ico("eye") + '오늘 우리반 (' + esc(D.today) + ')</h4><table class="tbl"><tr><th>번호</th><th>이름</th><th>우유</th><th>다 했어요</th><th>1인 1역</th><th>발표</th></tr>' + rows + "</table></div>" +
       '<div class="dsec"><h4>' + ico("thermo") + '학급 온도계 · 지금 ' + D.thermo.total + '도</h4><p class="muted" style="margin-bottom:8px">목표에 닿아 보상을 했다면 0도부터 새로 시작해요.</p><button class="btn ghost sm" id="thReset">온도계 0도로 새 출발</button></div>' +
       '<div class="dsec"><h4>' + ico("sheet") + '시트에서 자세히</h4><p class="muted" style="margin-bottom:8px">학생별 누적(이번 달 우유 · 다 했어요 · 1인 1역 · 발표)은 시트의 <b>학생별</b> 탭, 날짜별 흐름과 그래프는 <b>날짜별</b> 탭, 수업계획은 <b>수업계획</b> 탭에 있어요.</p><button class="btn ghost sm" id="openSheet">시트 열기</button> <button class="btn ghost sm" id="tOff">선생님 모드 끝내기</button></div>';
