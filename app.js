@@ -727,24 +727,37 @@
   // ── 발표 뽑기 (오늘 뽑힌 번호는 이 컴퓨터에 기억) ──
   function pickKey() { return "classdesk-picked-" + (D ? D.today : ""); }
   function picked() { try { return JSON.parse(ls(pickKey()) || "[]"); } catch (e) { return []; } }
+  // 뽑기 운: 브라우저의 암호용 난수(crypto)로 고르게 뽑는다
+  function rnd(n) {
+    try { var c = window.crypto || window.msCrypto, lim = Math.floor(4294967296 / n) * n, u = new Uint32Array(1); do { c.getRandomValues(u); } while (u[0] >= lim); return u[0] % n; }
+    catch (e) { return Math.floor(Math.random() * n); }
+  }
+  // '뽑힌 번호 빼기'는 창마다 따로 두지 않고 늘 저장된 값을 읽는다 (도구함 창과 바탕화면이 같게)
   var PEX = ls("classdesk-pickex") !== "0";
+  function pexNow() { PEX = ls("classdesk-pickex") !== "0"; return PEX; }
+  // 뽑힌 번호는 '빼기'를 꺼 두었을 때도 늘 적어 둔다. 나중에 빼기를 켜면 이미 뽑힌 친구도 빠진다
+  function pickRecord(nos) { var d = picked(); nos.forEach(function (n) { if (d.indexOf(n) < 0) d.push(n); }); ls(pickKey(), JSON.stringify(d)); }
+  function pickLeftN(list) { var d = picked(); return list.filter(function (n) { return d.indexOf(n) < 0; }).length; }
+  addEventListener("storage", function (e) { if (e.key && /^classdesk-pick/.test(e.key) && D) { pexNow(); drawPick(); if (TOOL === "pick") pickDraw(); } });
+  var PKRUN = false;
   function drawPick() {
-    var left = D.students.length - (PEX ? picked().length : 0);
+    pexNow();
+    var left = pickLeftN(D.students.map(function (s) { return s.no; }));
     $("pickLeft").textContent = PEX ? left + "명 남음" : "모두 중에서"; $("pickEx").classList.toggle("on", PEX);
   }
-  $("pickEx").onclick = function () { PEX = !PEX; ls("classdesk-pickex", PEX ? "1" : "0"); drawPick(); };
+  $("pickEx").onclick = function () { PEX = !pexNow(); ls("classdesk-pickex", PEX ? "1" : "0"); drawPick(); };
   $("pickReset").onclick = function () { ls(pickKey(), "[]"); $("pickN").textContent = "?"; $("pickName").textContent = "누가 뽑힐까요?"; drawPick(); };
   $("pickGo").onclick = function () {
-    if (!D) return;
-    var all = D.students.map(function (s) { return s.no; }), done = picked(), pool = PEX ? all.filter(function (n) { return done.indexOf(n) < 0; }) : all;
+    if (!D || PKRUN) return;
+    var all = D.students.map(function (s) { return s.no; }), done = picked(), pool = pexNow() ? all.filter(function (n) { return done.indexOf(n) < 0; }) : all;
     if (!pool.length) { toast("모두 한 번씩 뽑혔어요. [처음부터]를 눌러요"); return; }
-    var final = pool[Math.floor(Math.random() * pool.length)], el = $("pickN"), k = 0, steps = REDUCE ? 1 : 22;
+    var final = pool[rnd(pool.length)], el = $("pickN"), k = 0, steps = REDUCE ? 1 : 22; PKRUN = true;
     el.classList.add("roll"); $("pickName").textContent = "두근두근...";
     (function spinN() {
-      k++; el.textContent = k >= steps ? final : all[Math.floor(Math.random() * all.length)];
+      k++; el.textContent = k >= steps ? final : pool[rnd(pool.length)];
       if (k < steps) setTimeout(spinN, 40 + k * k * .55);
       else { el.classList.remove("roll"); $("pickName").textContent = label(student(final)); var p = center(el); confetti(p[0], p[1], 50, ["#e0b341", "#b3831f", "#fff", "#c9636d"]);
-        chimeOn() && chime([784, 988, 1175]); if (PEX) { done.push(final); ls(pickKey(), JSON.stringify(done)); } drawPick(); }
+        chimeOn() && chime([784, 988, 1175]); pickRecord([final]); PKRUN = false; drawPick(); }
     })();
   };
 
@@ -2194,7 +2207,7 @@
   $("tbb").addEventListener("keydown", function (e) { if (TOOL === "qr" && e.key === "Enter" && !e.isComposing && (e.target.id === "qrUrl" || e.target.id === "qrTitle")) { e.preventDefault(); $("qrMake").click(); } });
   $("qrBig").addEventListener("click", function (e) { if (e.target.id === "qrBig" || e.target.closest("#qrClose")) $("qrBig").classList.remove("on"); });
   addEventListener("keydown", function (e) { if (e.key === "Escape") $("qrBig").classList.remove("on"); });
-  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function stepper(id, val) { return '<span class="step"><button data-st="' + id + '" data-d="-1" aria-label="줄이기">−</button><b class="num">' + val + '</b><button data-st="' + id + '" data-d="1" aria-label="늘리기">+</button></span>'; }
   function needTeacher() { if (TPW) return false; toast("시트에 저장은 선생님 모드에서 할 수 있어요"); openModal("tlock"); setTimeout(function () { $("tpw").focus(); }, 60); return true; }
   function openTools(id) { if (!D) return; $("tbx").classList.add("on"); showTool(id || ""); }
@@ -2735,7 +2748,8 @@
   }, 30 * 1000);
   function pickTool() { pickDraw(); }
   function pickDraw() {
-    var left = D.students.length - (PEX ? picked().length : 0);
+    pexNow();
+    var left = pickLeftN(D.students.filter(function (s) { return !PK.sex || s.sex === PK.sex; }).map(function (s) { return s.no; }));
     $("tbb").innerHTML = '<div class="tbar"><span class="lab">누구 중에서</span>' + [["", "모두"], ["남", "남학생"], ["여", "여학생"]].map(function (x) { return '<button class="chip' + (PK.sex === x[0] ? " on" : "") + '" data-pksex="' + x[0] + '">' + x[1] + "</button>"; }).join("") + '</div><div class="tbar"><span class="lab">한 번에</span>' + stepper("pk", PK.k + "명") + '<button class="chip' + (PEX ? " on" : "") + '" id="pkEx">뽑힌 번호 빼기</button><button class="chip" id="pkReset">처음부터</button><span class="hint">' + (PEX ? left + "명 남음" : "모두 중에서") + "</span></div>" +
       '<div class="bigpick"><div class="slots3" id="pkSlots">' + Array.apply(null, Array(PK.k)).map(function (_, i) { var s = PK.last[i] ? student(PK.last[i]) : null;
         return '<div class="slotc' + (s ? " win" : "") + '"><span class="n jua num">' + (s ? (nameBig(s) ? "" : s.no) : "?") + '</span><span class="nm"' + (s && nameBig(s) ? ' style="font-size:clamp(34px,4.4vw,64px)"' : "") + ">" + (s ? esc(showMode() === "no" ? "" : s.name) + (showMode() === "nb" ? "<br><small>" + s.no + "번</small>" : "") : "") + "</span></div>"; }).join("") + "</div>" +
@@ -2743,19 +2757,20 @@
       (PK.last.length ? '<button class="btn ghost" id="pkTalk">' + ico("hand") + "뽑힌 친구 발표 +1</button>" : "") + "</div></div>";
   }
   $("tbb").addEventListener("click", function (e) { if (TOOL !== "pick") return; var px = e.target.closest("[data-pksex]"); if (px) { PK.sex = px.dataset.pksex; PK.last = []; pickDraw(); } });
-  TOOLACT.pkEx = function () { PEX = !PEX; ls("classdesk-pickex", PEX ? "1" : "0"); pickDraw(); drawPick(); };
+  TOOLACT.pkEx = function () { PEX = !pexNow(); ls("classdesk-pickex", PEX ? "1" : "0"); pickDraw(); drawPick(); };
   TOOLACT.pkReset = function () { ls(pickKey(), "[]"); PK.last = []; pickDraw(); drawPick(); };
   TOOLACT.pkGo = function () {
+    if (PKRUN) return;
     if (PK.sex && !sexCount(PK.sex)) { toast("시트 학생 탭의 성별 칸에 남 · 여를 먼저 적어 주세요"); return; }
-    var all = D.students.filter(function (s) { return !PK.sex || s.sex === PK.sex; }).map(function (s) { return s.no; }), done = picked(), pool = shuffle(PEX ? all.filter(function (n) { return done.indexOf(n) < 0; }) : all);
+    var all = D.students.filter(function (s) { return !PK.sex || s.sex === PK.sex; }).map(function (s) { return s.no; }), done = picked(), pool = shuffle(pexNow() ? all.filter(function (n) { return done.indexOf(n) < 0; }) : all);
     if (!pool.length) { toast((PK.sex ? PK.sex + "학생은 " : "") + "모두 한 번씩 뽑혔어요. [처음부터]를 눌러요"); return; }
-    var win = pool.slice(0, PK.k), k = 0, steps = REDUCE ? 1 : 20;
+    var win = pool.slice(0, PK.k), k = 0, steps = REDUCE ? 1 : 20; PKRUN = true;
     PK.last = []; pickDraw();
     var cards = document.querySelectorAll("#pkSlots .slotc"); cards.forEach(function (c) { c.classList.add("roll"); });
     (function spinN() {
-      k++; cards.forEach(function (c) { c.querySelector(".n").textContent = all[Math.floor(Math.random() * all.length)]; });
+      k++; cards.forEach(function (c) { c.querySelector(".n").textContent = pool[rnd(pool.length)]; });
       if (k < steps) { setTimeout(spinN, 40 + k * k * .6); return; }
-      PK.last = win; if (PEX) ls(pickKey(), JSON.stringify(done.concat(win))); pickDraw(); drawPick();
+      PK.last = win; pickRecord(win); PKRUN = false; pickDraw(); drawPick();
       var p = center($("pkSlots")); confetti(p[0], p[1], 80, ["#e0b341", "#b3831f", "#fff", "#c9636d"]); chimeOn() && chime([784, 988, 1175]);
     })();
   };
