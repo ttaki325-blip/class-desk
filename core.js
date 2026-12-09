@@ -1865,12 +1865,27 @@ function lessonSave(code, pw, ymd, n, data) {
   data = data || {};
   const lim = { '과목': 20, '단원 · 차시': 80, '학습 목표': 300, '수업 계획': 3000, '활동 계획': 3000, '준비물': 300, '메모': 1000 };
   const vals = LESSON_KEYS.map(function (k) { return String(data[k] == null ? '' : data[k]).trim().slice(0, lim[k]); });
-  if (!vals.slice(1).some(String)) throw new Error('단원 · 목표 · 계획 중 하나는 적어 주세요.');
+  const planned = vals.slice(1).some(String);
+  if (!planned && !vals[0]) throw new Error('과목이나 단원 · 목표 · 계획 중 하나는 적어 주세요.');
   return locked_(function () {
+    // 과목을 바꾸면 그날 시간표(시간표변경)도 바꾼다 → 칠판 오늘 시간표에 바로 보임
+    const tt = timetable_(ymd), subj = vals[0].slice(0, 10);
+    const old = lessonRows_().filter(function (r) { return r['날짜'] === ymd && Number(r['교시']) === n; })[0];
+    let ttChanged = false;
+    // 예전에 적어 둔 과목 그대로면(과목 칸을 안 건드렸으면) 시간표는 그대로 둔다
+    if (subj && !(old && String(old['과목'] || '') === subj) && n <= Math.max(tt.count, 1) && n <= 7 && String((tt.periods[n - 1] || {}).subj || '') !== subj) {
+      const list = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return String((tt.periods[i] || {}).subj || ''); });
+      list[n - 1] = subj;
+      const tsh = sheet_('시간표변경'), v = tsh.getDataRange().getValues();
+      for (let i = v.length - 1; i >= 1; i--) if (text_(v[i][0], '날짜') === ymd) tsh.deleteRow(i + 1);
+      tsh.appendRow([ymd].concat(list));
+      ttChanged = true;
+    }
+    if (!planned) return { ok: true, tt: ttChanged, noPlan: true };
     const sh = lessonSheet_(), hit = lessonRows_().filter(function (r) { return r['날짜'] === ymd && Number(r['교시']) === n; })[0];
     const row = [ymd, n].concat(vals).concat([now_()]);
     if (hit) sh.getRange(hit._row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
-    return { ok: true, at: row[row.length - 1] };
+    return { ok: true, at: row[row.length - 1], tt: ttChanged };
   });
 }
 function lessonDel(code, pw, ymd, n) {

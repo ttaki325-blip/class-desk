@@ -1185,6 +1185,7 @@
       editOn: function () { try { window.focus(); } catch (e) {} if (!EDIT) editOn(); },
       teacherOff: function () { if (TPW) { teacherOff(); toast("선생님 모드를 닫았어요"); } },
       poke: function () { poke(); },
+      ttSet: function (ymd, n, subj) { if (!D || ymd !== D.today || !D.tt.periods[n - 1]) return; D.tt.periods[n - 1].subj = subj; D.tt.changed = true; draw(); },
       say: function (t, pw) { if (pw) SAY.pw = pw; saySet(t); }, sayFlush: function () { saySave(); },
       acct: function (k) { if (window.DESK_ACCT) DESK_ACCT(k); },
       layout: function () { if (!EDIT && D) { LAY = readLayout(); applyLayout(true); } }
@@ -1251,7 +1252,7 @@
     var monTxt = (function () { var a = new Date(LP.mon + "T12:00:00"), b = new Date(ymdAdd(LP.mon, 4) + "T12:00:00"); return (a.getMonth() + 1) + "월 " + a.getDate() + "일 ~ " + (b.getMonth() + 1) + "월 " + b.getDate() + "일"; })();
     var h = '<div class="dsec"><h4>' + ico("cal") + '한 주 수업계획 <span class="lp-nav"><button class="btn ghost sm" data-lpw="-7">◀ 지난주</button><b>' + monTxt + '</b><button class="btn ghost sm" data-lpw="7">다음 주 ▶</button>' +
       (LP.mon !== monOf(D.today) ? '<button class="btn ghost sm" data-lpw="0">이번 주</button>' : "") + '<button class="btn ghost sm" id="lpPrint">' + ico("print") + ' 인쇄</button></span></h4>' +
-      '<div class="lp-wrap"><table class="lp-grid">' + head + body + "</table></div><p class=\"muted\" style=\"margin-top:6px\">칸을 누르면 아래에 그 수업의 계획을 적을 수 있어요. 과목은 시간표에서 저절로 들어와요.</p></div>";
+      '<div class="lp-wrap"><table class="lp-grid">' + head + body + "</table></div><p class=\"muted\" style=\"margin-top:6px\">칸을 누르면 아래에 그 수업의 계획을 적을 수 있어요. 과목은 시간표에서 저절로 들어와요. 과목을 바꿔 저장하면 그날 시간표도 바뀌어요(오늘이면 칠판에 바로).</p></div>";
     if (LP.sel) {
       var sp = LP.sel.split("|"), ymd = sp[0], pn = Number(sp[1]);
       if (ymd >= LP.mon && ymd <= ymdAdd(LP.mon, 4)) {
@@ -1298,13 +1299,23 @@
         drawDrawer(); return;
       }
       var data = {}; document.querySelectorAll("[data-lpf]").forEach(function (x) { data[x.dataset.lpf] = x.value.trim(); });
-      if (!LPF.slice(1).some(function (f) { return data[f[0]]; })) { toast("단원 · 목표 · 계획 중 하나는 적어 주세요"); return; }
-      write("lessonSave", [TPW, ymd, pn, data], { busy: "수업계획 저장 중", msg: mdText(ymd) + " " + pn + "교시 계획을 저장했어요",
-        mut: function () {
+      var planned = LPF.slice(1).some(function (f) { return data[f[0]]; }), subj = String(data["과목"] || "").slice(0, 10);
+      if (!planned && !subj) { toast("과목이나 단원 · 목표 · 계획 중 하나는 적어 주세요"); return; }
+      // 과목을 바꾸면 그날 시간표도 바뀐다 (칠판 오늘 시간표에 바로)
+      var oldPl = wk && lpPlan(wk, ymd, pn), day = wk && wk.days.filter(function (d) { return d.ymd === ymd; })[0], per = day && day.periods[pn - 1];
+      var willTT = !!subj && !(oldPl && oldPl["과목"] === subj) && pn <= 7 && (!per || per.subj !== subj);
+      write("lessonSave", [TPW, ymd, pn, data], { busy: "수업계획 저장 중", msg: willTT ? mdText(ymd) + " " + pn + "교시를 '" + subj + "'(으)로 바꿨어요" + (ymd === D.today ? " · 칠판 시간표에도 반영" : " · 그날 시간표에 반영") : mdText(ymd) + " " + pn + "교시 계획을 저장했어요",
+        mut: function (dd) {
+          if (willTT) {
+            try { if (TWIN && TOP && !TOP.closed && TOP.DESKAPP) TOP.DESKAPP.ttSet(ymd, pn, subj); } catch (x) {}
+            if (per) per.subj = subj; if (day) day.changed = true;
+            if (ymd === dd.today && dd.tt && dd.tt.periods[pn - 1]) { dd.tt.periods[pn - 1].subj = subj; dd.tt.changed = true; }
+          }
+          if (!planned) { delete LP.drafts[ymd + "|" + pn]; return; }
           if (wk) { wk.plans = wk.plans.filter(function (p) { return !(p.d === ymd && Number(p.n) === pn); }); var o = { d: ymd, n: pn, at: nowStamp() }; LPF.forEach(function (f) { o[f[0]] = data[f[0]] || ""; }); wk.plans.push(o); }
           delete LP.drafts[ymd + "|" + pn]; LP.found = null;
         },
-        after: function (r) { if (wk && r && r.at) { var p = lpPlan(wk, ymd, pn); if (p) p.at = r.at; } } });
+        after: function (r) { if (wk && r && r.at) { var p = lpPlan(wk, ymd, pn); if (p) p.at = r.at; } if (r && r.tt) { try { if (TOP && !TOP.closed && TOP.DESKAPP) TOP.DESKAPP.refresh(); } catch (x) {} if (!TWIN) draw(); } } });
       drawDrawer(); return;
     }
     if (t.id === "lpPrint") lessonPrint();
