@@ -1303,7 +1303,7 @@
       if (!planned && !subj) { toast("과목이나 단원 · 목표 · 계획 중 하나는 적어 주세요"); return; }
       // 과목을 바꾸면 그날 시간표도 바뀐다 (칠판 오늘 시간표에 바로)
       var oldPl = wk && lpPlan(wk, ymd, pn), day = wk && wk.days.filter(function (d) { return d.ymd === ymd; })[0], per = day && day.periods[pn - 1];
-      var willTT = !!subj && !(oldPl && oldPl["과목"] === subj) && pn <= 7 && (!per || per.subj !== subj);
+      var willTT = !!subj && pn <= 7 && (!per || per.subj !== subj || (oldPl && oldPl["과목"] !== subj));
       write("lessonSave", [TPW, ymd, pn, data], { busy: "수업계획 저장 중", msg: willTT ? mdText(ymd) + " " + pn + "교시를 '" + subj + "'(으)로 바꿨어요" + (ymd === D.today ? " · 칠판 시간표에도 반영" : " · 그날 시간표에 반영") : mdText(ymd) + " " + pn + "교시 계획을 저장했어요",
         mut: function (dd) {
           if (willTT) {

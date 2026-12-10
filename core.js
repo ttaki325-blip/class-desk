@@ -1016,6 +1016,10 @@ function dayTimes_(times, wd) {
   });
   return out;
 }
+function timetable_base_(day) {
+  const wd = weekday_(day), rows = rows_('기초시간표');
+  return rows.map(function (r) { return r[wd] || ''; });
+}
 function timetable_(day) {
   const rows = rows_('기초시간표'), base = { '월': [], '화': [], '수': [], '목': [], '금': [] };
   rows.forEach(function (r) { Object.keys(base).forEach(function (d) { base[d].push(r[d] || ''); }); });
@@ -1025,8 +1029,14 @@ function timetable_(day) {
   times = times.slice(0, 7);
   const wd = weekday_(day), over = rows_('시간표변경').filter(function (r) { return r['날짜'] === day; })[0];
   times = dayTimes_(times, wd);
-  const list = over ? [1, 2, 3, 4, 5, 6, 7].map(function (i) { return over[i + '교시'] || ''; }) : (base[wd] || []);
-  return { periods: times.map(function (t, i) { return { n: i + 1, time: t, subj: list[i] || '' }; }), changed: !!over, base: base, count: times.length };
+  const list = (over ? [1, 2, 3, 4, 5, 6, 7].map(function (i) { return over[i + '교시'] || ''; }) : (base[wd] || [])).slice();
+  // 수업계획에 적은 과목이 그날 시간표보다 먼저 (한 주 수업계획에서 바꾸면 칠판 시간표도 그대로)
+  let changed = !!over;
+  if (sheet_('수업계획')) rows_('수업계획').forEach(function (r) {
+    const n = Number(r['교시']), sj = String(r['과목'] || '').trim().slice(0, 10);
+    if (r['날짜'] === day && n >= 1 && n <= 7 && sj && sj !== (list[n - 1] || '')) { list[n - 1] = sj; changed = true; }
+  });
+  return { periods: times.map(function (t, i) { return { n: i + 1, time: t, subj: list[i] || '' }; }), changed: changed, base: base, count: times.length };
 }
 
 // ── 번호판 ─────────────────────────────────────────────────────
@@ -1259,6 +1269,14 @@ function saveTimetable(code, pw, mode, data) {
       const sh = sheet_('시간표변경'), v = sh.getDataRange().getValues();
       for (let i = v.length - 1; i >= 1; i--) if (text_(v[i][0], '날짜') === today) sh.deleteRow(i + 1);
       if (mode === 'today') sh.appendRow([today].concat(clean(data)));
+      // 오늘 수업계획에 적힌 과목도 새 시간표에 맞춘다 (수업계획 과목이 시간표보다 먼저 보이므로)
+      const lst = mode === 'today' ? clean(data) : null;
+      if (sheet_('수업계획')) rows_('수업계획').forEach(function (r) {
+        const n = Number(r['교시']);
+        if (r['날짜'] !== today || !(n >= 1 && n <= 7) || !r['과목']) return;
+        const want = lst ? lst[n - 1] : String((timetable_base_(today)[n - 1]) || '');
+        if (String(r['과목']) !== want) sheet_('수업계획').getRange(r._row, 3).setValue(want);
+      });
     } else if (mode === 'base') {
       const days = ['월', '화', '수', '목', '금'], cols = days.map(function (d) { return clean(data[d]); });
       sheet_('기초시간표').getRange(2, 3, 7, 5).setValues([0, 1, 2, 3, 4, 5, 6].map(function (i) { return cols.map(function (c) { return c[i]; }); }));
@@ -1870,10 +1888,8 @@ function lessonSave(code, pw, ymd, n, data) {
   return locked_(function () {
     // 과목을 바꾸면 그날 시간표(시간표변경)도 바꾼다 → 칠판 오늘 시간표에 바로 보임
     const tt = timetable_(ymd), subj = vals[0].slice(0, 10);
-    const old = lessonRows_().filter(function (r) { return r['날짜'] === ymd && Number(r['교시']) === n; })[0];
     let ttChanged = false;
-    // 예전에 적어 둔 과목 그대로면(과목 칸을 안 건드렸으면) 시간표는 그대로 둔다
-    if (subj && !(old && String(old['과목'] || '') === subj) && n <= Math.max(tt.count, 1) && n <= 7 && String((tt.periods[n - 1] || {}).subj || '') !== subj) {
+    if (subj && n <= Math.max(tt.count, 1) && n <= 7 && String((tt.periods[n - 1] || {}).subj || '') !== subj) {
       const list = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return String((tt.periods[i] || {}).subj || ''); });
       list[n - 1] = subj;
       const tsh = sheet_('시간표변경'), v = tsh.getDataRange().getValues();
