@@ -587,9 +587,10 @@
   }
   function drawMemos() {
     memoWhoFill();
-    var td = D.memos.filter(function (m) { return String(m["시각"]).slice(0, 10) === D.today; }).length;
+    // 날이 바뀌면 (칠판을 켜 둔 채로 다음 날이 돼도) 어제 쪽지는 바탕화면에서 빠진다
+    var list = D.memos.filter(function (m) { var d = String(m["시각"]).slice(0, 10); return d === D.today || /^tmp/.test(String(m["번호"])); }), td = list.length;
     $("memoCard").classList.toggle("has", td > 0); $("memoNew").hidden = !td; $("memoNew").textContent = "오늘 " + td + "개";
-    $("memos").innerHTML = D.memos.map(function (m) {
+    $("memos").innerHTML = list.map(function (m) {
       return '<li class="memo"><span class="who">' + esc(m["누가"] || "누군가") + "</span><span>" + esc(m["내용"]) + '</span><span class="tm num">' + esc(String(m["시각"]).slice(11)) +
         ' <button class="x tonly" data-md="' + esc(m["번호"]) + '" aria-label="지우기">×</button></span></li>';
     }).join("") || '<li class="muted">선생님이 안 계실 때 여기에 남겨요</li>';
@@ -1622,8 +1623,13 @@
     $("memoLog").innerHTML = '<p class="muted">불러오는 중…</p>';
     google.script.run.withSuccessHandler(function (list) {
       var row = function (m) { var bad = /걸러짐/.test(m.st), del = /지움/.test(m.st);
-        return '<tr' + (bad ? ' style="background:#fff0f0"' : del ? ' style="color:#9aa"' : "") + '><td class="num" style="white-space:nowrap">' + esc(String(m.t).slice(5)) + "</td><td>" + esc(m.who || "-") + "</td><td style='text-align:left'>" + esc(m.text) + "</td><td style='white-space:nowrap; font-size:12px'>" + (bad ? "🚫 " : del ? "🗑 " : "") + esc(m.st || "보임") + "</td></tr>"; };
-      $("memoLog").innerHTML = (list && list.length) ? '<div style="max-height:360px; overflow:auto"><table class="tbl"><tr><th>시각</th><th>누가</th><th>내용</th><th>상태</th></tr>' + list.map(row).join("") + "</table></div>" : '<p class="muted">아직 기록이 없어요</p>';
+        return '<tr' + (bad ? ' style="background:#fff0f0"' : del ? ' style="color:#9aa"' : "") + '><td class="num" style="white-space:nowrap">' + esc(String(m.t).slice(11)) + "</td><td>" + esc(m.who || "-") + "</td><td style='text-align:left'>" + esc(m.text) + "</td><td style='white-space:nowrap; font-size:12px'>" + (bad ? "🚫 " : del ? "🗑 " : "") + esc(m.st || "보임") + "</td></tr>"; };
+      // 날짜별로 묶어서
+      var by = [], cur = null;
+      (list || []).forEach(function (m) { var d = String(m.t).slice(0, 10); if (!cur || cur.d !== d) { cur = { d: d, l: [] }; by.push(cur); } cur.l.push(m); });
+      $("memoLog").innerHTML = by.length ? '<div style="max-height:420px; overflow:auto">' + by.map(function (g) {
+        return '<h5 style="margin:12px 0 4px; font-size:14px">' + esc(g.d ? mdText(g.d) : "날짜 없음") + ' <span class="muted" style="font-weight:600">' + g.l.length + '개</span></h5><table class="tbl"><tr><th>시각</th><th>누가</th><th>내용</th><th>상태</th></tr>' + g.l.map(row).join("") + "</table>";
+      }).join("") + "</div>" : '<p class="muted">아직 기록이 없어요</p>';
     }).withFailureHandler(function (er) { $("memoLog").innerHTML = ""; fail(er); }).memoLog(CODE, TPW);
   });
   $("dbody").addEventListener("click", function (e) { if (e.target.id === "sayQR") { var bx = $("sayQRBox"); if (bx) bx.hidden = !bx.hidden; } });

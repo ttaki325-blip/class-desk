@@ -986,7 +986,8 @@ function getAll(code) {
     quote: quote ? { text: quote['글귀'], who: quote['누가'] } : null,
     notice: noticeOf_(today),
     todos: rows_('할일').filter(function (r) { return r['할 일'] && (r['날짜'] === today || r['완료'] !== '예'); }),
-    memos: tail_('쪽지', 60).filter(function (r) { return !r['상태']; }).slice(-6).reverse(),
+    // 바탕화면에는 오늘 쪽지만 (다음 날이면 비워짐). 지난 쪽지는 시트와 선생님 서랍 기록에 날짜별로 남는다
+    memos: tail_('쪽지', 80).filter(function (r) { return !r['상태'] && String(r['시각']).slice(0, 10) === today; }).slice(-30).reverse(),
     events: rows_('일정').filter(function (r) { return r['날짜'] && r['일정']; }).map(function (r) { return { d: r['날짜'], t: r['일정'], k: r['종류'] }; }),
     layout: String(s['배치'] || ''), seats: String(s['자리 저장'] || ''), sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
     feedback: !!FEEDBACK_URL, version: VERSION,
