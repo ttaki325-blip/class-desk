@@ -42,6 +42,7 @@ const TABS = {
   '감정':      ['시각', '날짜', '번호', '이름', '신호등', '기분', '한마디'],
   '온도계':    ['시각', '날짜', '변화', '이유', '누적'],
   '알림장':    ['날짜', '내용', '고친 시각', '사진'],
+  '수업 없는 날': ['날짜', '메모', '고친 시각'],
   '수업계획':   ['날짜', '교시', '과목', '단원 · 차시', '학습 목표', '수업 계획', '활동 계획', '준비물', '메모', '고친 시각'],
 };
 // 출석부처럼 학생 × 날짜로 그려지는 체크표 (앱이 기록을 보고 저절로 다시 그린다)
@@ -56,7 +57,7 @@ const GROUP = {
   '읽어 주세요': '#b8323f', '설정': '#7566c0', '월별 보기': '#d9822b', '우유 체크': '#35915a', '다했어요 체크': '#35915a', '1인1역 체크': '#35915a', '발표 체크': '#35915a', '마음 체크': '#35915a',
   '학생별': '#b3831f', '날짜별': '#b3831f', '출결': '#c9636d',
   '학생': '#2e77c8', '계정': '#2e77c8', '기초시간표': '#2e77c8', '시간표변경': '#2e77c8', '일정': '#2e77c8', '명언': '#2e77c8', '할일': '#2e77c8',
-  '선생님노트': '#c9636d', '수업계획': '#c9636d', '알림장': '#2e77c8', '쪽지': '#c9636d', '자리배치': '#2b968f', '모둠': '#2b968f',
+  '선생님노트': '#c9636d', '수업계획': '#c9636d', '수업 없는 날': '#8a8fa3', '알림장': '#2e77c8', '쪽지': '#c9636d', '자리배치': '#2b968f', '모둠': '#2b968f',
   '기록': '#9ca3af', '감정': '#9ca3af', '온도계': '#9ca3af',
 };
 const RAW = ['기록', '감정', '온도계'];   // 앱이 쓰는 원본 기록 — 평소엔 숨겨 두고 메뉴로 보이기
@@ -67,12 +68,12 @@ const WIDTHS = {
   '기초시간표': [70, 120, 90, 90, 90, 90, 90], '시간표변경': [110, 80, 80, 80, 80, 80, 80, 80], '일정': [110, 220, 80],
   '명언': [460, 140], '할일': [60, 110, 320, 70], '기록': [140, 110, 80, 60, 90, 220], '온도계': [140, 110, 60, 200, 60],
   '쪽지': [60, 140, 110, 360, 170], '감정': [140, 110, 60, 90, 70, 90, 260],
-  '선생님노트': [140, 110, 60, 90, 80, 420], '알림장': [110, 520, 140, 200], '수업계획': [110, 50, 70, 160, 220, 360, 360, 160, 200, 140], '모둠': [90, 60, 100, 110], '출결': [110, 60, 90, 70, 80, 60, 260, 140],
+  '선생님노트': [140, 110, 60, 90, 80, 420], '알림장': [110, 520, 140, 200], '수업계획': [110, 50, 70, 160, 220, 360, 360, 160, 200, 140], '수업 없는 날': [110, 260, 140], '모둠': [90, 60, 100, 110], '출결': [110, 60, 90, 70, 80, 60, 260, 140],
   '학생별': [60, 90, 70, 80, 80, 70, 80, 100, 90, 90], '날짜별': [110, 80, 100, 100, 80, 60, 60, 60, 90],
 };
 const ALIGN = {   // 칸마다 정렬 (polish_)
   '설정': 'lll', '학생': 'cclccc', '계정': 'cc', '기초시간표': 'ccccccc', '시간표변경': 'cccccccc', '일정': 'clc', '명언': 'll',
-  '할일': 'cclc', '쪽지': 'ccclc', '선생님노트': 'cccccl', '수업계획': 'ccclllllll', '알림장': 'clcl', '모둠': 'cccc', '출결': 'cccccclc',
+  '할일': 'cclc', '쪽지': 'ccclc', '선생님노트': 'cccccl', '수업계획': 'ccclllllll', '수업 없는 날': 'clc', '알림장': 'clcl', '모둠': 'cccc', '출결': 'cccccclc',
   '학생별': 'clcccccccc', '날짜별': 'ccccccccc', '기록': 'cccccl', '감정': 'ccccccl', '온도계': 'ccclc',
 };
 const SETTABLE = ['학급 닉네임', '학생 수', '이름 보이기', '지금 활동', '타이머 소리', '온도계 목표', '칭찬 이유', '점심 타이머', '요일별 시각', '온도계 보상', '온도계 수업방해 없는 날', '온도계 하루 정산 시각', '온도계 1인1역 기준', '온도계 1인1역 온도', '독서 · 명상 시간', '과목',
@@ -1021,7 +1022,36 @@ function timetable_base_(day) {
   const wd = weekday_(day), rows = rows_('기초시간표');
   return rows.map(function (r) { return r[wd] || ''; });
 }
+// 수업 없는 날 (방학 · 공휴일 · 재량휴업 등): 시간표가 비고, 1인1역 · 온도계 계산에서 빠진다
+function noClassMap_() {
+  const sh = sheet_('수업 없는 날'), o = {};
+  if (sh) rows_('수업 없는 날').forEach(function (r) { const d = String(r['날짜'] || ''); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) o[d] = String(r['메모'] || '') || '수업 없음'; });
+  return o;
+}
+function noClassSet(code, pw, ymd, on, memo) {
+  guard_(code); tpw_(pw);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd))) throw new Error('날짜를 골라 주세요.');
+  return locked_(function () {
+    let sh = sheet_('수업 없는 날');
+    if (!sh) { sh = SpreadsheetApp.getActiveSpreadsheet().insertSheet('수업 없는 날'); sh.appendRow(TABS['수업 없는 날']); try { decorate_(sh, '수업 없는 날'); } catch (e) {} }
+    const v = sh.getDataRange().getValues();
+    for (let i = v.length - 1; i >= 1; i--) if (text_(v[i][0], '날짜') === ymd) sh.deleteRow(i + 1);
+    let removed = 0;
+    if (on) {
+      sh.appendRow([ymd, String(memo || '수업 없음').trim().slice(0, 40) || '수업 없음', now_()]);
+      // 그날 수업계획은 지운다
+      const lsh = sheet_('수업계획');
+      if (lsh) { const lv = lsh.getDataRange().getValues(); for (let i = lv.length - 1; i >= 1; i--) if (text_(lv[i][0], '날짜') === ymd) { lsh.deleteRow(i + 1); removed++; } }
+    }
+    return { ok: true, removed: removed };
+  });
+}
 function timetable_(day) {
+  const nc = noClassMap_()[day];
+  if (nc) { const t = timetable0_(day); return { periods: t.periods.map(function (p) { return { n: p.n, time: p.time, subj: '' }; }), changed: true, base: t.base, count: t.count, noClass: nc }; }
+  return timetable0_(day);
+}
+function timetable0_(day) {
   const rows = rows_('기초시간표'), base = { '월': [], '화': [], '수': [], '목': [], '금': [] };
   rows.forEach(function (r) { Object.keys(base).forEach(function (d) { base[d].push(r[d] || ''); }); });
   let times = rows.map(function (r) { return String(r['시각'] || '').trim(); });
@@ -1643,8 +1673,10 @@ function roleWeek_(monday, upto, withToday, log) {
   const today = today_(), sm = studentMap_(), all = Object.keys(sm).map(Number), withRole = all.filter(function (no) { return String(sm[no].role || '').trim(); });
   const pool = withRole.length ? withRole : (all.length ? all : Array.from({ length: studentCount_() }, function (_, i) { return i + 1; }));
   let days = 0, hit = 0, den = 0, started = false;
+  const nc = noClassMap_();
   for (let i = 0; i < 5; i++) {
     const d = addDays_(monday, i), o = log[d], wd = '월화수목금'.charAt(i);
+    if (nc[d]) continue;   // 수업 없는 날은 빼기 (예: 금요일이 공휴일이면 4일 기준)
     const used = o && Object.keys(o.role).length;
     if (used) started = true;
     if (d < today) { if (!started || !o || !o.any) continue; }   // 지난 날: 시작 전이거나 쉬는 날이면 빼기
@@ -1864,7 +1896,7 @@ function lessonOut_(r) { const o = { d: r['날짜'], n: Number(r['교시']) || 0
 function lessonWeek(code, pw, monday) {
   guard_(code); tpw_(pw);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(monday))) monday = mondayOf_(today_());
-  const days = [0, 1, 2, 3, 4].map(function (i) { const ymd = addDays_(monday, i), t = timetable_(ymd); return { ymd: ymd, wd: weekday_(ymd), periods: t.periods, changed: t.changed }; });
+  const days = [0, 1, 2, 3, 4].map(function (i) { const ymd = addDays_(monday, i), t = timetable_(ymd); return { ymd: ymd, wd: weekday_(ymd), periods: t.periods, changed: t.changed, noClass: t.noClass || '' }; });
   const last = addDays_(monday, 4);
   const plans = lessonRows_().filter(function (r) { return r['날짜'] >= monday && r['날짜'] <= last; }).map(lessonOut_);
   return { monday: monday, days: days, plans: plans, count: Math.max(6, timetable_(monday).count || 0) };
@@ -1886,6 +1918,7 @@ function lessonSave(code, pw, ymd, n, data) {
   const vals = LESSON_KEYS.map(function (k) { return String(data[k] == null ? '' : data[k]).trim().slice(0, lim[k]); });
   const planned = vals.slice(1).some(String);
   if (!planned && !vals[0]) throw new Error('과목이나 단원 · 목표 · 계획 중 하나는 적어 주세요.');
+  if (noClassMap_()[ymd]) throw new Error('수업 없는 날이에요. 위쪽 날짜의 [수업 없음 풀기]를 먼저 눌러 주세요.');
   return locked_(function () {
     // 과목을 바꾸면 그날 시간표(시간표변경)도 바꾼다 → 칠판 오늘 시간표에 바로 보임
     const tt = timetable_(ymd), subj = vals[0].slice(0, 10);
@@ -2052,5 +2085,5 @@ async function searchSchool(code, pw, name, office) {
   return parseSchools_(await (await fetch(schoolUrl_(name, office))).json());
 }
 
-return { morningReport: morningReport, thermoAuto: thermoAuto, nameMark: nameMark, nameReset: nameReset, nameUndo: nameUndo, nameAutoReset: nameAutoReset, nameList: nameList, nameDel: nameDel, thermoRulesSave: thermoRulesSave, noticeList: noticeList, noticeSave: noticeSave, noticePics: noticePics, sayGet: sayGet, memoLog: memoLog, lessonWeek: lessonWeek, lessonFind: lessonFind, lessonSave: lessonSave, lessonDel: lessonDel, addDays_: addDays_, addEvent: addEvent, addMemo: addMemo, addMissing_: addMissing_, addNote: addNote, addTodo: addTodo, applySettings: applySettings, attendGet: attendGet, attendSave: attendSave, attendSheet_: attendSheet_, changePw: changePw, charts_: charts_, checkNo_: checkNo_, checkTeacher: checkTeacher, clearRecords: clearRecords, colA1_: colA1_, decorate_: decorate_, delMemo: delMemo, delTodo: delTodo, dish_: dish_, doGet: doGet, drawChecks_: drawChecks_, dv_: dv_, feel: feel, findRow_: findRow_, geocode_: geocode_, getAccount: getAccount, getAll: getAll, getMeal: getMeal, getWeather: getWeather, guard2_: guard2_, guard_: guard_, head_: head_, list_: list_, locked_: locked_, mailPw: mailPw, mainColor_: mainColor_, maskMail_: maskMail_, mealSchool_: mealSchool_, mealUrl_: mealUrl_, migrate_: migrate_, mmdd_: mmdd_, mondayOf_: mondayOf_, monthData: monthData, monthDays_: monthDays_, monthReport: monthReport, monthView_: monthView_, nextNo_: nextNo_, now_: now_, onEdit: onEdit, onOpen: onOpen, orderTabs_: orderTabs_, parseMeals_: parseMeals_, parseSchools_: parseSchools_, polish_: polish_, present: present, pwMailHtml_: pwMailHtml_, pwMailText_: pwMailText_, readmeAgain: readmeAgain, readmeOld_: readmeOld_, readme_: readme_, refreshAll: refreshAll, removeSamples: removeSamples, removeSamples_: removeSamples_, resetAll: resetAll, restyle: restyle, rows_: rows_, safe_: safe_, same_: same_, samples_: samples_, saveGroups: saveGroups, saveLayout: saveLayout, saveLocation: saveLocation, saveSchool: saveSchool, saveSeats: saveSeats, saveSetting: saveSetting, saveTimetable: saveTimetable, schoolUrl_: schoolUrl_, searchSchool: searchSchool, seedDemo_: seedDemo_, sendFeedback: sendFeedback, services_: services_, setSetting_: setSetting_, settings_: settings_, setup: setup, setup_: setup_, shareInfo: shareInfo, sheetTool: sheetTool, sheet_: sheet_, showUrls: showUrls, sortEvents: sortEvents, sortNotes: sortNotes, sortRange_: sortRange_, sortStudents: sortStudents, studentCount_: studentCount_, studentMap_: studentMap_, styleTab_: styleTab_, sync: sync, syncNotes_: syncNotes_, syncTabs_: syncTabs_, tail_: tail_, tally_: tally_, tap: tap, teacher: teacher, text_: text_, thermo: thermo, thermoReset: thermoReset, tidyTable_: tidyTable_, timetable_: timetable_, tint_: tint_, today_: today_, toggleRaw: toggleRaw, toggleTodo: toggleTodo, tpw_: tpw_, undoPresent: undoPresent, updateSummary: updateSummary, weekday_: weekday_, writeTable_: writeTable_ };
+return { morningReport: morningReport, thermoAuto: thermoAuto, nameMark: nameMark, nameReset: nameReset, nameUndo: nameUndo, nameAutoReset: nameAutoReset, nameList: nameList, nameDel: nameDel, thermoRulesSave: thermoRulesSave, noticeList: noticeList, noticeSave: noticeSave, noticePics: noticePics, sayGet: sayGet, memoLog: memoLog, noClassSet: noClassSet, lessonWeek: lessonWeek, lessonFind: lessonFind, lessonSave: lessonSave, lessonDel: lessonDel, addDays_: addDays_, addEvent: addEvent, addMemo: addMemo, addMissing_: addMissing_, addNote: addNote, addTodo: addTodo, applySettings: applySettings, attendGet: attendGet, attendSave: attendSave, attendSheet_: attendSheet_, changePw: changePw, charts_: charts_, checkNo_: checkNo_, checkTeacher: checkTeacher, clearRecords: clearRecords, colA1_: colA1_, decorate_: decorate_, delMemo: delMemo, delTodo: delTodo, dish_: dish_, doGet: doGet, drawChecks_: drawChecks_, dv_: dv_, feel: feel, findRow_: findRow_, geocode_: geocode_, getAccount: getAccount, getAll: getAll, getMeal: getMeal, getWeather: getWeather, guard2_: guard2_, guard_: guard_, head_: head_, list_: list_, locked_: locked_, mailPw: mailPw, mainColor_: mainColor_, maskMail_: maskMail_, mealSchool_: mealSchool_, mealUrl_: mealUrl_, migrate_: migrate_, mmdd_: mmdd_, mondayOf_: mondayOf_, monthData: monthData, monthDays_: monthDays_, monthReport: monthReport, monthView_: monthView_, nextNo_: nextNo_, now_: now_, onEdit: onEdit, onOpen: onOpen, orderTabs_: orderTabs_, parseMeals_: parseMeals_, parseSchools_: parseSchools_, polish_: polish_, present: present, pwMailHtml_: pwMailHtml_, pwMailText_: pwMailText_, readmeAgain: readmeAgain, readmeOld_: readmeOld_, readme_: readme_, refreshAll: refreshAll, removeSamples: removeSamples, removeSamples_: removeSamples_, resetAll: resetAll, restyle: restyle, rows_: rows_, safe_: safe_, same_: same_, samples_: samples_, saveGroups: saveGroups, saveLayout: saveLayout, saveLocation: saveLocation, saveSchool: saveSchool, saveSeats: saveSeats, saveSetting: saveSetting, saveTimetable: saveTimetable, schoolUrl_: schoolUrl_, searchSchool: searchSchool, seedDemo_: seedDemo_, sendFeedback: sendFeedback, services_: services_, setSetting_: setSetting_, settings_: settings_, setup: setup, setup_: setup_, shareInfo: shareInfo, sheetTool: sheetTool, sheet_: sheet_, showUrls: showUrls, sortEvents: sortEvents, sortNotes: sortNotes, sortRange_: sortRange_, sortStudents: sortStudents, studentCount_: studentCount_, studentMap_: studentMap_, styleTab_: styleTab_, sync: sync, syncNotes_: syncNotes_, syncTabs_: syncTabs_, tail_: tail_, tally_: tally_, tap: tap, teacher: teacher, text_: text_, thermo: thermo, thermoReset: thermoReset, tidyTable_: tidyTable_, timetable_: timetable_, tint_: tint_, today_: today_, toggleRaw: toggleRaw, toggleTodo: toggleTodo, tpw_: tpw_, undoPresent: undoPresent, updateSummary: updateSummary, weekday_: weekday_, writeTable_: writeTable_ };
 })();

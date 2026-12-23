@@ -445,6 +445,7 @@
     $("ttDay").textContent = w + "요일"; $("ttChanged").hidden = !D.tt.changed;
     var ps = D.tt.periods;
     if (w === "토" || w === "일") { $("blocks").innerHTML = '<div class="muted" style="align-self:center">오늘은 쉬는 날이에요</div>'; return; }
+    if (D.tt.noClass) { $("ttChanged").hidden = true; $("blocks").innerHTML = '<div class="muted" style="align-self:center; font-weight:800">오늘은 수업이 없어요' + (D.tt.noClass !== "수업 없음" ? " · " + esc(D.tt.noClass) : "") + "</div>"; return; }
     $("blocks").innerHTML = ps.map(function (p) {
       var t = String(p.time).split("-"), a = toMin(t[0]), b = toMin(t[1] || t[0]), cls = (!p.subj ? "empty " : "") + (mnow >= b ? "past" : mnow >= a && p.subj ? "now" : "");
       var col = p.subj ? subColor(p.subj) : "#b8b5c8";
@@ -474,7 +475,7 @@
     $("trw").innerHTML = RW.map(function (r) { var st = T.total >= r.at ? "ok" : r === nx ? "next" : ""; return '<li class="' + st + '"><b class="num">' + r.at + "°</b><span>" + esc(r.name) + "</span>" + (st === "ok" ? ico("check") : "") + "</li>"; }).join("");
     var w = T.week, R = T.rules || {}, nm = Object.keys(D.marks.name || {}).length, nd = D.marks.nameDay || 0, au = [];
     if (R.noName) au.push('<span class="' + (nd ? "bad" : "good") + '">' + (nd ? "오늘 수업방해 " + nd + "번" + (nm ? " · 쉬는 시간 −" + nm + "분" : "") : "수업방해 0번 · " + esc(R.cut) + " +" + R.noName + "°") + "</span>");
-    if (R.role && w && w.due) au.push('<span class="' + (w.pct >= w.need ? "good" : "") + '">이번 주 1인 1역 <b class="num">' + w.done + "/" + w.due + "</b>칸 (" + w.pct + "%) · 목표 " + Math.ceil(w.due * w.need / 100) + "칸</span>");
+    if (R.role && w && w.due) au.push('<span class="' + (w.pct >= w.need ? "good" : "") + '">이번 주 1인 1역 <b class="num">' + w.done + "/" + w.due + "</b>칸 (" + w.pct + "%) · " + (w.days ? w.days + "일 기준 · " : "") + "목표 " + Math.ceil(w.due * w.need / 100) + "칸</span>");
     $("tauto").innerHTML = au.join("");
     if (THLAST != null && !TWIN && T.total > THLAST) { var got = RW.filter(function (r) { return THLAST < r.at && T.total >= r.at; }); if (got.length) { var g = got[got.length - 1]; setTimeout(function () { party(g.at + "도 달성! 🎁 " + g.name); }, 700); } }
     THLAST = T.total;
@@ -1245,10 +1246,12 @@
     var wk = LP.weeks[LP.mon];
     if (!wk) { lessonLoad(LP.mon); return '<p class="muted">수업계획을 가져오는 중...</p>'; }
     if (!LP.sel) { var td = wk.days.filter(function (x) { return x.ymd === D.today; })[0]; if (td) { var fp = td.periods.filter(function (p) { return p.subj; })[0]; if (fp) LP.sel = D.today + "|" + fp.n; } }
-    var n = Math.max(wk.count || 6, 1), head = '<tr><th></th>' + wk.days.map(function (d) { return '<th class="' + (d.ymd === D.today ? "lp-now" : "") + '">' + d.wd + ' <small>' + lpMd(d.ymd) + "</small>" + (d.changed ? '<i title="바뀐 시간표">변경</i>' : "") + "</th>"; }).join("") + "</tr>";
+    var n = Math.max(wk.count || 6, 1), head = '<tr><th></th>' + wk.days.map(function (d) { return '<th class="' + (d.ymd === D.today ? "lp-now" : "") + '">' + d.wd + ' <small>' + lpMd(d.ymd) + "</small>" + (d.changed && !d.noClass ? '<i title="바뀐 시간표">변경</i>' : "") +
+      '<br><button class="lp-nc' + (d.noClass ? " on" : "") + '" data-lpnc="' + d.ymd + '" title="' + (d.noClass ? "수업 없는 날을 풀어요" : "방학 · 공휴일처럼 수업이 없는 날로 정해요 (그날 계획은 지워져요)") + '">' + (d.noClass ? "수업 없음 풀기" : "수업 없음") + "</button></th>"; }).join("") + "</tr>";
     var body = "";
     for (var i = 1; i <= n; i++) {
       body += '<tr><th class="num">' + i + "교시</th>" + wk.days.map(function (d) {
+        if (d.noClass) return i === 1 ? '<td rowspan="' + n + '" class="lp-off"><b>수업 없음</b><span>' + esc(d.noClass === "수업 없음" ? "" : d.noClass) + "</span></td>" : "";
         var p = d.periods[i - 1] || { subj: "" }, k = d.ymd + "|" + i, pl = lpPlan(wk, d.ymd, i), sj = (pl && pl["과목"]) || p.subj, dr = LP.drafts[k];
         return '<td><button class="lp-cell' + (pl ? " has" : "") + (LP.sel === k ? " sel" : "") + (d.ymd === D.today ? " now" : "") + '" data-lpc="' + k + '"' + (sj ? ' style="--sc:' + subColor(sj) + '"' : "") + ">" +
           '<b>' + esc(sj || "·") + "</b><span>" + (pl ? esc(pl["단원 · 차시"] || pl["학습 목표"] || "계획 있음") : dr ? "적는 중..." : "+") + "</span></button></td>";
@@ -1294,6 +1297,21 @@
     if (t.id === "lpFind") {
       LP.q = $("lpQ").value.trim(); t.disabled = true;
       google.script.run.withSuccessHandler(function (r) { LP.found = r; drawDrawer(); }).withFailureHandler(function (er) { t.disabled = false; fail(er); }).lessonFind(CODE, TPW, LP.q);
+      return;
+    }
+    if (t.dataset.lpnc) {
+      var nd = t.dataset.lpnc, nwk = LP.weeks[monOf(nd)], dd0 = nwk && nwk.days.filter(function (x) { return x.ymd === nd; })[0], on = !(dd0 && dd0.noClass);
+      var cnt = nwk ? nwk.plans.filter(function (p) { return p.d === nd; }).length : 0, memo = "수업 없음";
+      if (on) {
+        memo = window.prompt(mdText(nd) + "을(를) '수업 없는 날'로 정해요." + (cnt ? "\n이 날 적어 둔 수업계획 " + cnt + "개는 지워져요." : "") + "\n\n이유를 적어 주세요 (예: 성탄절, 겨울방학, 재량휴업일)", "");
+        if (memo === null) return; memo = memo.trim() || "수업 없음";
+      } else if (!confirm(mdText(nd) + "의 '수업 없음'을 풀까요? 원래 시간표로 돌아가요.")) return;
+      write("noClassSet", [TPW, nd, on, memo], { busy: "저장 중", msg: on ? mdText(nd) + "을(를) 수업 없는 날로 정했어요" + (cnt ? " · 계획 " + cnt + "개 지움" : "") : mdText(nd) + " 수업 없음을 풀었어요",
+        mut: function (dd) {
+          if (nwk) { nwk.plans = nwk.plans.filter(function (p) { return !(on && p.d === nd); }); if (dd0) { dd0.noClass = on ? memo : ""; if (on) dd0.periods.forEach(function (p) { p.subj = ""; }); } }
+          if (nd === dd.today && dd.tt) { dd.tt.noClass = on ? memo : ""; if (on) dd.tt.periods.forEach(function (p) { p.subj = ""; }); }
+        },
+        after: function () { delete LP.weeks[monOf(nd)]; if (LP.sel && LP.sel.indexOf(nd) === 0) LP.sel = ""; drawDrawer(); try { if (TOP && !TOP.closed && TOP.DESKAPP) TOP.DESKAPP.refresh(); } catch (x) {} } });
       return;
     }
     if (t.id === "lpSave" || t.id === "lpDel") {
@@ -1825,7 +1843,7 @@
   var BRK = { done: "" };
   function breakAuto() { return ls("classdesk-breaktimer") !== "off"; }
   function breakTick() {
-    if (TWIN || SAYWIN || !D || !D.tt || !breakAuto() || TM.run) return;
+    if (TWIN || SAYWIN || !D || !D.tt || D.tt.noClass || !breakAuto() || TM.run) return;
     var now = new Date(), wd = now.getDay(); if (wd === 0 || wd === 6) return;
     var m = now.getHours() * 60 + now.getMinutes(), s = m * 60 + now.getSeconds(), P = D.tt.periods.filter(function (p) { return p.time && p.subj; });
     // 점심시간: 요일별로 정한 시각 (예: 월,수,금: 12:10-12:50; 화,목: 12:10-12:45)
