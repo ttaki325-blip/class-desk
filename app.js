@@ -718,6 +718,10 @@
     if (t.dataset.th) thermoAdd(Number(t.dataset.th));
   });
   $("thIn").addEventListener("keydown", function (e) { if (e.key === "Enter") $("thGo").click(); });
+  // 온도계 글이 카드보다 길면 아래가 흐려지고 '더 있어요' 표시 (손가락으로 밀어 내려 보기)
+  function tinfoMore() { var t = $("tinfo"); if (!t) return; var more = t.scrollTop + t.clientHeight < t.scrollHeight - 3; t.classList.toggle("more", more); t.closest(".card").classList.toggle("more", more); }
+  $("tinfo").addEventListener("scroll", tinfoMore, { passive: true });
+  try { new ResizeObserver(tinfoMore).observe($("tinfo")); new MutationObserver(tinfoMore).observe($("tinfo"), { childList: true, subtree: true }); } catch (e) {}
   function thermoAdd(dlt) {
     {
       var why = REASON || (dlt > 0 ? "칭찬" : ""), before = D.thermo.total, goal = D.thermo.goal;
