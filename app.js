@@ -1341,8 +1341,18 @@
   function ntFmt(line) { return esc(line).replace(/\[\[([ypbhuo](?:,[ypbhuo])*):(.*?)\]\]/g, function (m, k, t) { return '<span class="' + k.split(",").map(function (x) { return "nk-" + x; }).join(" ") + '">' + t + "</span>"; }); }
   function ntPlain(line) { return String(line).replace(/\[\[[ypbhuo,]+:(.*?)\]\]/g, "$1"); }
   // ── e알리미로 보내기: 쓰기 화면을 열고 제목 · 본문을 넘긴다 (선생님 크롬의 'e알리미 도우미'가 칸을 채움, 발송은 선생님이) ──
-  var EALIMI = "https://www.ealimi.com/ClassRoom/BoardWrite?crid=64964";
+  // 선생님마다 자기 반 e알리미 쓰기 화면 주소를 한 번 넣어 둔다 (설정 'e알리미 주소')
+  function ealimiUrl(v) {
+    var m = /ealimi\.com\/ClassRoom\/Board\w*\?(?:[^#]*&)?crid=(\d+)/i.exec(String(v || ""));
+    return m ? "https://www.ealimi.com/ClassRoom/BoardWrite?crid=" + m[1] : "";
+  }
+  function ealimiSet(v, done) {
+    var u = ealimiUrl(v);
+    if (!u) { toast("e알리미 주소가 맞지 않아요. 알림장 쓰기 화면 주소(…/ClassRoom/BoardWrite?crid=숫자)를 붙여 주세요"); return; }
+    write("saveSetting", [TPW, "e알리미 주소", u], { msg: "e알리미 주소를 저장했어요", mut: function (d) { d.settings["e알리미 주소"] = u; }, after: done });
+  }
   function ntToEalimi() {
+    if (!ealimiUrl(D.settings["e알리미 주소"])) { NT.ealOpen = true; drawDrawer(); setTimeout(function () { var i = $("ealUrl"); if (i) i.focus(); }, 50); toast("먼저 우리 반 e알리미 알림장 쓰기 화면 주소를 한 번 넣어 주세요"); return; }
     var d = NT.d, ta = $("ntText"), x = ntFind(d), text = ta ? ta.value : (x ? x.text : "");
     var lines = ntLines(text).map(ntPlain);
     if (!lines.length) { toast("보낼 알림장 내용이 없어요"); return; }
@@ -1353,7 +1363,7 @@
     // 이 크롬에 설치된 'e알리미 도우미'에게 넘긴다 (로그인 화면을 거쳐도 남도록 도우미 저장소에)
     var helper = document.documentElement.getAttribute("data-ealimi-helper");
     try { localStorage.setItem("deskEalimiOut", payload); document.dispatchEvent(new CustomEvent("desk-ealimi")); } catch (e) {}
-    var w = window.open((D.settings["e알리미 주소"] || EALIMI).split("#")[0], "deskEalimi");
+    var w = window.open(ealimiUrl(D.settings["e알리미 주소"]), "deskEalimi");
     if (!w) { toast("새 창이 막혔어요. 팝업 허용 후 다시 눌러 주세요"); return; }
     if (helper) toast("e알리미 쓰기 화면을 열었어요 · 제목과 본문이 채워지면 확인하고 [발송하기]를 눌러 주세요");
     else { try { localStorage.removeItem("deskEalimiOut"); } catch (e) {}
@@ -1622,7 +1632,11 @@
       (NT.d === D.today ? '<button class="btn ghost" id="ntBig">칠판에 크게 띄우기</button>' : "") + '<button class="btn ghost" id="ntEal" title="e알리미 알림장 쓰기 화면을 열고 제목 · 본문을 채워요 (발송은 선생님이)">📨 e알리미로 보내기</button>' + (cur && cur.text ? '<button class="btn ghost" id="ntDel" style="margin-left:auto">이 날 글 지우기</button>' : "") + "</div>" +
       '<div class="ntp-row">' + ntPicsOf(NT.d).map(function (id) { return '<div class="ntp"><img data-pic="' + esc(id) + '" alt=""><button data-ntpdel="' + esc(id) + '" title="이 사진 빼기">×</button></div>'; }).join("") +
       '<label class="ntp-add">' + (NTUP ? "올리는 중…" : "📷 사진 붙이기") + '<input type="file" id="ntPicIn2" accept="image/*" multiple hidden></label>' +
-      '<span class="muted" style="font-size:12px">' + (NT.d === D.today ? "붙인 사진은 칠판 알림장 옆에 크게 보여요 · " : "") + "선생님 구글 드라이브에만 저장돼요</span></div></div>";
+      '<span class="muted" style="font-size:12px">' + (NT.d === D.today ? "붙인 사진은 칠판 알림장 옆에 크게 보여요 · " : "") + "선생님 구글 드라이브에만 저장돼요</span></div>" +
+      '<details class="ealset"' + (NT.ealOpen || !ealimiUrl(D.settings["e알리미 주소"]) ? " open" : "") + ' style="margin-top:12px"><summary style="cursor:pointer; font-weight:700; font-size:13px">📨 e알리미 설정 ' + (ealimiUrl(D.settings["e알리미 주소"]) ? '<span class="muted" style="font-weight:600">· 반 번호 ' + esc(/crid=(\d+)/.exec(ealimiUrl(D.settings["e알리미 주소"]))[1]) + "</span>" : '<span style="color:#c9636d">· 아직 안 정했어요</span>') + "</summary>" +
+      '<p class="muted" style="font-size:12.5px; margin:6px 0">e알리미에서 <b>우리 반 알림장 쓰기 화면</b>을 열고 주소창의 주소를 복사해 붙여 주세요. (예: https://www.ealimi.com/ClassRoom/BoardWrite?crid=12345) 보낸 글 목록 주소를 붙여도 돼요.</p>' +
+      '<div class="frow"><input class="field" id="ealUrl" style="flex:1" value="' + esc(D.settings["e알리미 주소"] || "") + '" placeholder="https://www.ealimi.com/ClassRoom/BoardWrite?crid=…"><button class="btn sm" id="ealSave">저장</button></div>' +
+      '<p class="muted" style="font-size:12px; margin-top:6px">처음 한 번: 크롬에 Tampermonkey 설치 → chrome://extensions 에서 \'사용자 스크립트 허용\' 켜기 → <a href="ealimi.user.js" target="_blank" rel="noopener">e알리미 도우미 설치</a> → e알리미 로그인(자동로그인 체크)</p></details></div>';
     var list = NT.months[m];
     h += '<div class="dsec"><h4>' + ico("cal") + Number(m.slice(5)) + "월 알림장" + '<span class="lp-nav"><button class="btn ghost sm" data-ntm="-1">◀ 지난달</button><button class="btn ghost sm" data-ntm="1">다음 달 ▶</button></span></h4>' +
       (list.length ? '<div class="nt-old">' + list.map(function (x) {
@@ -1664,6 +1678,7 @@
     var t = e.target.closest("button"); if (!t || DTAB !== "notice") return;
     if (t.dataset.ntd) { NT.d = t.dataset.ntd; drawDrawer(); return; }
     if (t.id === "ntEal") { ntToEalimi(); return; }
+    if (t.id === "ealSave") { ealimiSet($("ealUrl").value, function () { NT.ealOpen = false; drawDrawer(); }); return; }
     if (t.dataset.ntpdel) { ntPicDel(NT.d, t.dataset.ntpdel); return; }
     if (t.dataset.ntm) { var a = new Date(NT.d.slice(0, 7) + "-15T12:00:00"); a.setMonth(a.getMonth() + Number(t.dataset.ntm)); NT.d = a.getFullYear() + "-" + pad(a.getMonth() + 1) + "-01"; drawDrawer(); return; }
     if (t.id === "ntUndo") { delete NT.drafts[NT.d]; drawDrawer(); return; }
