@@ -1346,7 +1346,7 @@
     var d = NT.d, ta = $("ntText"), x = ntFind(d), text = ta ? ta.value : (x ? x.text : "");
     var lines = ntLines(text).map(ntPlain);
     if (!lines.length) { toast("보낼 알림장 내용이 없어요"); return; }
-    var title = mdText(d) + " 알림장", plain = lines.map(function (l, i) { return (i + 1) + ". " + l; }).join("\n");
+    var title = Number(d.slice(5, 7)) + "." + d.slice(8, 10) + ". 알림장", plain = lines.map(function (l, i) { return (i + 1) + ". " + l; }).join("\n");
     var html = lines.map(function (l, i) { return "<p>" + (i + 1) + ". " + esc(l) + "</p>"; }).join("");
     var data = btoa(unescape(encodeURIComponent(JSON.stringify({ t: title, b: html, p: plain, at: Date.now() })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     try { navigator.clipboard.writeText(title + "\n\n" + plain); } catch (e) {}
