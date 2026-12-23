@@ -1348,12 +1348,16 @@
     if (!lines.length) { toast("보낼 알림장 내용이 없어요"); return; }
     var title = Number(d.slice(5, 7)) + "." + d.slice(8, 10) + ". 알림장", plain = lines.map(function (l, i) { return (i + 1) + ". " + l; }).join("\n");
     var html = lines.map(function (l, i) { return "<p>" + (i + 1) + ". " + esc(l) + "</p>"; }).join("");
-    var data = btoa(unescape(encodeURIComponent(JSON.stringify({ t: title, b: html, p: plain, at: Date.now() })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    var payload = JSON.stringify({ t: title, b: html, p: plain, at: Date.now() });
     try { navigator.clipboard.writeText(title + "\n\n" + plain); } catch (e) {}
-    var url = (D.settings["e알리미 주소"] || EALIMI).split("#")[0] + "#deskNotice=" + data;
-    var w = window.open(url, "deskEalimi");
+    // 이 크롬에 설치된 'e알리미 도우미'에게 넘긴다 (로그인 화면을 거쳐도 남도록 도우미 저장소에)
+    var helper = document.documentElement.getAttribute("data-ealimi-helper");
+    try { localStorage.setItem("deskEalimiOut", payload); document.dispatchEvent(new CustomEvent("desk-ealimi")); } catch (e) {}
+    var w = window.open((D.settings["e알리미 주소"] || EALIMI).split("#")[0], "deskEalimi");
     if (!w) { toast("새 창이 막혔어요. 팝업 허용 후 다시 눌러 주세요"); return; }
-    toast("e알리미 쓰기 화면을 열었어요 · 내용을 확인하고 [발송하기]를 눌러 주세요 (글은 복사도 돼 있어요)");
+    if (helper) toast("e알리미 쓰기 화면을 열었어요 · 제목과 본문이 채워지면 확인하고 [발송하기]를 눌러 주세요");
+    else { try { localStorage.removeItem("deskEalimiOut"); } catch (e) {}
+      alert("이 크롬에서 'e알리미 도우미'가 움직이지 않고 있어요.\n\n① chrome://extensions 에서 Tampermonkey [세부정보] → '사용자 스크립트 허용'을 켜 주세요. (오른쪽 위 '개발자 모드'도 켜기)\n② 도우미가 설치 안 돼 있으면 https://ttaki325-blip.github.io/class-desk/ealimi.user.js 를 열어 [설치]\n③ 그다음 이 창에서 Ctrl+F5 후 다시 눌러 주세요.\n\n지금은 알림장 글을 복사해 두었어요. e알리미 본문에 Ctrl+V 하면 돼요."); }
   }
   function ntLines(t) { return String(t || "").split("\n").map(function (x) { return x.replace(/^\s*(\d+[.)]|[①-⑳]|[-•·])\s*/, "").trim(); }).filter(String); }
   function drawNotice() {
