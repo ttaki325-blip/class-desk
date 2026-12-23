@@ -1340,6 +1340,21 @@
   // 꾸밈 표시: [[y:글자]] 노랑 · [[p:]] 분홍 · [[b:]] 하늘 · [[h:]] 형광펜 · [[u:]] 밑줄 · [[o:]] 동그라미 (겹쳐 쓰면 [[y,h:글자]])
   function ntFmt(line) { return esc(line).replace(/\[\[([ypbhuo](?:,[ypbhuo])*):(.*?)\]\]/g, function (m, k, t) { return '<span class="' + k.split(",").map(function (x) { return "nk-" + x; }).join(" ") + '">' + t + "</span>"; }); }
   function ntPlain(line) { return String(line).replace(/\[\[[ypbhuo,]+:(.*?)\]\]/g, "$1"); }
+  // ── e알리미로 보내기: 쓰기 화면을 열고 제목 · 본문을 넘긴다 (선생님 크롬의 'e알리미 도우미'가 칸을 채움, 발송은 선생님이) ──
+  var EALIMI = "https://www.ealimi.com/ClassRoom/BoardWrite?crid=64964";
+  function ntToEalimi() {
+    var d = NT.d, ta = $("ntText"), x = ntFind(d), text = ta ? ta.value : (x ? x.text : "");
+    var lines = ntLines(text).map(ntPlain);
+    if (!lines.length) { toast("보낼 알림장 내용이 없어요"); return; }
+    var title = mdText(d) + " 알림장", plain = lines.map(function (l, i) { return (i + 1) + ". " + l; }).join("\n");
+    var html = lines.map(function (l, i) { return "<p>" + (i + 1) + ". " + esc(l) + "</p>"; }).join("");
+    var data = btoa(unescape(encodeURIComponent(JSON.stringify({ t: title, b: html, p: plain, at: Date.now() })))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    try { navigator.clipboard.writeText(title + "\n\n" + plain); } catch (e) {}
+    var url = (D.settings["e알리미 주소"] || EALIMI).split("#")[0] + "#deskNotice=" + data;
+    var w = window.open(url, "deskEalimi");
+    if (!w) { toast("새 창이 막혔어요. 팝업 허용 후 다시 눌러 주세요"); return; }
+    toast("e알리미 쓰기 화면을 열었어요 · 내용을 확인하고 [발송하기]를 눌러 주세요 (글은 복사도 돼 있어요)");
+  }
   function ntLines(t) { return String(t || "").split("\n").map(function (x) { return x.replace(/^\s*(\d+[.)]|[①-⑳]|[-•·])\s*/, "").trim(); }).filter(String); }
   function drawNotice() {
     if (!$("noticeList")) return;
@@ -1600,7 +1615,7 @@
       '<input class="field" type="date" id="ntDate" value="' + NT.d + '"></div>' +
       '<textarea class="field" id="ntText" maxlength="1500" placeholder="한 줄에 하나씩 적어요. 번호는 저절로 붙어요. ([[y:글자]]처럼 보이는 건 칠판에서 넣은 꾸밈이에요)\n예)\n수학 익힘책 54~55쪽\n내일 체육복 입고 오기\n가정통신문(현장체험학습) 회신">' + esc(val) + "</textarea>" +
       '<div class="frow" style="margin-top:8px"><button class="btn" id="ntSave">저장</button>' + (dr != null ? '<button class="btn ghost" id="ntUndo">고친 것 버리기</button>' : "") +
-      (NT.d === D.today ? '<button class="btn ghost" id="ntBig">칠판에 크게 띄우기</button>' : "") + (cur && cur.text ? '<button class="btn ghost" id="ntDel" style="margin-left:auto">이 날 글 지우기</button>' : "") + "</div>" +
+      (NT.d === D.today ? '<button class="btn ghost" id="ntBig">칠판에 크게 띄우기</button>' : "") + '<button class="btn ghost" id="ntEal" title="e알리미 알림장 쓰기 화면을 열고 제목 · 본문을 채워요 (발송은 선생님이)">📨 e알리미로 보내기</button>' + (cur && cur.text ? '<button class="btn ghost" id="ntDel" style="margin-left:auto">이 날 글 지우기</button>' : "") + "</div>" +
       '<div class="ntp-row">' + ntPicsOf(NT.d).map(function (id) { return '<div class="ntp"><img data-pic="' + esc(id) + '" alt=""><button data-ntpdel="' + esc(id) + '" title="이 사진 빼기">×</button></div>'; }).join("") +
       '<label class="ntp-add">' + (NTUP ? "올리는 중…" : "📷 사진 붙이기") + '<input type="file" id="ntPicIn2" accept="image/*" multiple hidden></label>' +
       '<span class="muted" style="font-size:12px">' + (NT.d === D.today ? "붙인 사진은 칠판 알림장 옆에 크게 보여요 · " : "") + "선생님 구글 드라이브에만 저장돼요</span></div></div>";
@@ -1644,6 +1659,7 @@
   $("dbody").addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t || DTAB !== "notice") return;
     if (t.dataset.ntd) { NT.d = t.dataset.ntd; drawDrawer(); return; }
+    if (t.id === "ntEal") { ntToEalimi(); return; }
     if (t.dataset.ntpdel) { ntPicDel(NT.d, t.dataset.ntpdel); return; }
     if (t.dataset.ntm) { var a = new Date(NT.d.slice(0, 7) + "-15T12:00:00"); a.setMonth(a.getMonth() + Number(t.dataset.ntm)); NT.d = a.getFullYear() + "-" + pad(a.getMonth() + 1) + "-01"; drawDrawer(); return; }
     if (t.id === "ntUndo") { delete NT.drafts[NT.d]; drawDrawer(); return; }
