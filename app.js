@@ -2669,7 +2669,7 @@
       seatRebuild(pp); }
     if (id === "gk") { GRP.k = Math.max(2, Math.min(12, GRP.k + d)); grpDeal(); grpDraw(); }
     if (id === "ln") { LAD.n = Math.max(2, Math.min(40, LAD.n + d)); ladFit(); ladDraw(); }
-    if (id === "pk") { PK.k = Math.max(1, Math.min(5, PK.k + d)); pickDraw(); }
+    if (id === "pk") { PK.k = Math.max(1, Math.min(15, PK.k + d)); pickDraw(); }
     if (id === "sc") { SC.n = Math.max(2, Math.min(8, SC.n + d)); scFit(); scoreTool(); }
     if (id === "dn") { DI.n = Math.max(1, Math.min(3, DI.n + d)); DI.v = DI.v.slice(0, DI.n); while (DI.v.length < DI.n) DI.v.push(1 + Math.floor(Math.random() * 6)); diceTool(); }
   }
@@ -2982,13 +2982,13 @@
   function pickDraw() {
     pexNow();
     var left = pickLeftN(D.students.filter(function (s) { return !PK.sex || s.sex === PK.sex; }).map(function (s) { return s.no; }));
-    $("tbb").innerHTML = '<div class="tbar"><span class="lab">누구 중에서</span>' + [["", "모두"], ["남", "남학생"], ["여", "여학생"]].map(function (x) { return '<button class="chip' + (PK.sex === x[0] ? " on" : "") + '" data-pksex="' + x[0] + '">' + x[1] + "</button>"; }).join("") + '</div><div class="tbar"><span class="lab">한 번에</span>' + stepper("pk", PK.k + "명") + '<button class="chip' + (PEX ? " on" : "") + '" id="pkEx">뽑힌 번호 빼기</button><button class="chip" id="pkReset">처음부터</button><span class="hint">' + (PEX ? left + "명 남음" : "모두 중에서") + "</span></div>" +
-      '<div class="bigpick"><div class="slots3" id="pkSlots">' + Array.apply(null, Array(PK.k)).map(function (_, i) { var s = PK.last[i] ? student(PK.last[i]) : null;
+    $("tbb").innerHTML = '<div class="tbar"><span class="lab">누구 중에서</span>' + [["", "모두"], ["남", "남학생"], ["여", "여학생"]].map(function (x) { return '<button class="chip' + (PK.sex === x[0] ? " on" : "") + '" data-pksex="' + x[0] + '">' + x[1] + "</button>"; }).join("") + '</div><div class="tbar"><span class="lab">한 번에</span>' + stepper("pk", PK.k + "명") + [5, 10, 15].map(function (n) { return '<button class="chip' + (PK.k === n ? " on" : "") + '" data-pkn="' + n + '">' + n + "명</button>"; }).join("") + '<button class="chip' + (PEX ? " on" : "") + '" id="pkEx">뽑힌 번호 빼기</button><button class="chip" id="pkReset">처음부터</button><span class="hint">' + (PEX ? left + "명 남음" : "모두 중에서") + "</span></div>" +
+      '<div class="bigpick"><div class="slots3' + (PK.k > 10 ? " lots" : PK.k > 5 ? " many" : "") + '" id="pkSlots">' + Array.apply(null, Array(PK.k)).map(function (_, i) { var s = PK.last[i] ? student(PK.last[i]) : null;
         return '<div class="slotc' + (s ? " win" : "") + '"><span class="n jua num">' + (s ? (nameBig(s) ? "" : s.no) : "?") + '</span><span class="nm"' + (s && nameBig(s) ? ' style="font-size:clamp(34px,4.4vw,64px)"' : "") + ">" + (s ? esc(showMode() === "no" ? "" : s.name) + (showMode() === "nb" ? "<br><small>" + s.no + "번</small>" : "") : "") + "</span></div>"; }).join("") + "</div>" +
       '<div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center"><button class="btn jua" id="pkGo" style="padding:16px 46px; font-size:26px; background:linear-gradient(135deg,#e0b341,#b3831f)">뽑기</button>' +
       (PK.last.length ? '<button class="btn ghost" id="pkTalk">' + ico("hand") + "뽑힌 친구 발표 +1</button>" : "") + "</div></div>";
   }
-  $("tbb").addEventListener("click", function (e) { if (TOOL !== "pick") return; var px = e.target.closest("[data-pksex]"); if (px) { PK.sex = px.dataset.pksex; PK.last = []; pickDraw(); } });
+  $("tbb").addEventListener("click", function (e) { if (TOOL !== "pick") return; var px = e.target.closest("[data-pksex]"); if (px) { PK.sex = px.dataset.pksex; PK.last = []; pickDraw(); } var pn = e.target.closest("[data-pkn]"); if (pn && !PKRUN) { PK.k = Number(pn.dataset.pkn); PK.last = []; pickDraw(); } });
   TOOLACT.pkEx = function () { PEX = !pexNow(); ls("classdesk-pickex", PEX ? "1" : "0"); pickDraw(); drawPick(); };
   TOOLACT.pkReset = function () { ls(pickKey(), "[]"); PK.last = []; pickDraw(); drawPick(); };
   TOOLACT.pkGo = function () {
