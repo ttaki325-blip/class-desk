@@ -994,11 +994,13 @@
   $("bMinGo").onclick = function () { var n = Number($("bMinIn").value); if (!(n > 0)) { $("bMinIn").focus(); return; } if (TM.run) { toast("타이머를 멈춘 뒤에 맞춰 주세요"); return; } tmSet(Math.min(180, n) * 60); $("bMinIn").value = ""; };
   $("bMinIn").addEventListener("keydown", function (e) { if (e.key === "Enter") $("bMinGo").click(); });
   // 따로 뜨는 타이머 창 (창을 끌어 다른 모니터로 옮길 수 있음. 지난번 자리에 다시 뜸)
+  // 따로 뜨는 창(서랍 · 도구함 · 타이머)도 바탕화면과 같은 판을 쓰게: 주소에 판 번호를 붙여 예전 파일을 쓰지 않게 한다
+  var POPV = (function () { var m = /[?&]v=([\w-]+)/.exec((document.querySelector('script[src*="app.js"]') || {}).src || ""); return "&v=" + (m ? m[1] : Date.now()); })();
   function openTMW() {
     if (TMW && !TMW.closed) { try { TMW.focus(); } catch (e) {} return; }
     var w = 560, h = 440, x = screenX + Math.max(0, outerWidth - w - 40), y = screenY + 60;
     try { var p = JSON.parse(ls("classdesk-tmwin") || "null"); if (p) { x = p[0]; y = p[1]; w = Math.max(320, p[2]); h = Math.max(240, p[3]); } } catch (e) {}
-    TMW = window.open(location.pathname + "?timer=1", "deskTimer", "popup=yes,width=" + w + ",height=" + h + ",left=" + x + ",top=" + y);
+    TMW = window.open(location.pathname + "?timer=1" + POPV, "deskTimer", "popup=yes,width=" + w + ",height=" + h + ",left=" + x + ",top=" + y);
     if (!TMW) { toast("새 창이 막혔어요. 이 사이트의 팝업을 '항상 허용'으로 바꿔 주세요"); return; }
     $("bigTimer").classList.remove("on");
   }
@@ -1164,7 +1166,7 @@
     if (TB && !TB.closed) { try { TB.focus(); if (id && TB.showTool) TB.showTool(id); } catch (e) {} return; }
     if (!SCR && "getScreenDetails" in window && screen.isExtended !== false && !openTB.once) { openTB.once = true; scrPrep().then(function () { openTB.once = false; openTB(id); }); return; }
     var pl = winPlace();
-    TB = window.open(location.pathname + "?tools=1" + (id ? "&tool=" + encodeURIComponent(id) : ""), "deskTools", "popup=yes,width=" + pl.w + ",height=" + pl.h + pl.pos);
+    TB = window.open(location.pathname + "?tools=1" + POPV + (id ? "&tool=" + encodeURIComponent(id) : ""), "deskTools", "popup=yes,width=" + pl.w + ",height=" + pl.h + pl.pos);
     if (TB && pl.pos && pl.at) { var at = pl.at; [300, 1200].forEach(function (ms) { setTimeout(function () { try { if (TB && !TB.closed && Math.abs(TB.screenX - at[0]) > 50) { TB.moveTo(at[0], at[1]); TB.resizeTo(at[2], at[3]); } } catch (e) {} }, ms); }); }
     if (!TB) toast("새 창이 막혔어요. 이 사이트의 팝업을 '항상 허용'으로 바꿔 주세요");
   }
@@ -1180,7 +1182,7 @@
         !SCR ? "창 관리 권한이 아직 없어요" : SCR.screens.length < 2 ? "모니터를 1개만 찾았어요" : pos ? "" : "옮길 모니터를 못 골랐어요";
       try { navigator.permissions.query({ name: "window-management" }).then(function (p) { if (why) toast("서랍 위치: " + why + " · 권한 " + ({ granted: "허용", denied: "차단", prompt: "묻기 전" }[p.state] || p.state) + " · 모니터 " + (SCR ? SCR.screens.length : "?") + "개", null, null, 9000); }).catch(function () { if (why) toast("서랍 위치: " + why, null, null, 9000); }); } catch (e) { if (why) toast("서랍 위치: " + why, null, null, 9000); }
     })();
-    TW = window.open(location.pathname + "?teacher=1&tab=" + encodeURIComponent(DTAB), "deskTeacher", "popup=yes,width=" + w + ",height=" + h + pos);
+    TW = window.open(location.pathname + "?teacher=1" + POPV + "&tab=" + encodeURIComponent(DTAB), "deskTeacher", "popup=yes,width=" + w + ",height=" + h + pos);
     if (TW && pos && openTW.at) { var at = openTW.at; [300, 1200].forEach(function (ms) { setTimeout(function () { try { if (TW && !TW.closed && Math.abs(TW.screenX - at[0]) > 50) { TW.moveTo(at[0], at[1]); TW.resizeTo(at[2], at[3]); } } catch (e) {} }, ms); }); }
     if (!TW) toast("새 창이 막혔어요. 주소창 오른쪽의 팝업 차단 표시를 눌러 이 사이트를 '항상 허용'으로 바꿔 주세요");
   }
